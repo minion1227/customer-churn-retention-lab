@@ -7,7 +7,13 @@ import pytest
 from churnlab.evaluation.metrics import paired_week_comparison, week_metrics
 from churnlab.experiment import analysis as A
 from churnlab.experiment.assignment import AssignmentStore, hash_unit
-from churnlab.experiment.design import break_even_reduction, n_per_arm, weeks_needed
+from churnlab.experiment.design import (
+    break_even_reduction,
+    design_table,
+    mde_for_n,
+    n_per_arm,
+    weeks_needed,
+)
 
 
 # ---------------- metrics
@@ -42,6 +48,16 @@ def test_sample_size_20_to_17_percent():
     assert n_per_arm(0.20, 0.03, 0.05, 0.80) == (2626, 2626)
     assert n_per_arm(0.20, 0.03, 0.05, 0.90)[0] == 3516
     assert weeks_needed(2626, 100)["enrollment_weeks"] == pytest.approx(26.26)
+
+
+def test_low_baseline_design_skips_impossible_reductions():
+    # small worlds can have a planning baseline below the largest reduction in the table
+    with pytest.raises(ValueError, match="impossible"):
+        n_per_arm(0.041, 0.05)
+    tab = design_table(0.041, 20)
+    assert set(tab["reduction_pp"]) == {2.0, 3.0, 4.0}
+    assert (tab["n_treatment"] > 0).all()
+    assert 0 < mde_for_n(0.041, 5) <= 0.041
 
 
 def test_break_even():

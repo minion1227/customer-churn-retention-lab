@@ -22,6 +22,10 @@ def n_per_arm(
 
     Returns (n_treatment, n_control) where n_control = ratio * n_treatment.
     """
+    if not 0 < reduction < p_control:
+        raise ValueError(
+            f"a {reduction:.1%} reduction is impossible from a {p_control:.1%} baseline"
+        )
     h = abs(proportion_effectsize(p_control, p_control - reduction))
     n1 = NormalIndPower().solve_power(
         effect_size=h, alpha=alpha, power=power, ratio=ratio, alternative="two-sided"
@@ -37,7 +41,8 @@ def mde_for_n(
         nobs1=n_treat, alpha=alpha, power=power, ratio=ratio, alternative="two-sided"
     )
     # invert Cohen's h: h = 2 asin(sqrt(p0)) - 2 asin(sqrt(p1))
-    p1 = math.sin(math.asin(math.sqrt(p_control)) - h / 2) ** 2
+    # clamp at 0: with too few accounts only eliminating churn entirely would be detectable
+    p1 = math.sin(max(math.asin(math.sqrt(p_control)) - h / 2, 0.0)) ** 2
     return p_control - p1
 
 
@@ -55,7 +60,8 @@ def design_table(
     ratios=(1.0, 2.0),
 ) -> pd.DataFrame:
     rows = []
-    for r in reductions:
+    # a reduction at or above the baseline would need negative churn (small worlds hit this)
+    for r in (r for r in reductions if r < p_control):
         for pw in powers:
             for ratio in ratios:
                 n1, n2 = n_per_arm(p_control, r, alpha, pw, ratio)
