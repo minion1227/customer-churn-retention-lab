@@ -1,0 +1,136 @@
+{
+  "summary": {
+    "chat_model": "offline-template",
+    "embedder": "tfidf-lsa-128",
+    "k": 4,
+    "n_questions": 12,
+    "hit_rate_at_4": 0.9166666666666666,
+    "top1_accuracy": 0.8333333333333334,
+    "mrr": 0.8611111111111112,
+    "semantic_relevance_mean": 0.7427362526590816,
+    "latency_p50_s": 0.0,
+    "latency_p95_s": 0.0004502892494201653
+  },
+  "per_question": [
+    {
+      "question": "A new customer has not finished setting up after three weeks. What should I do?",
+      "expected": "01_onboarding_rescue.md",
+      "retrieved_top1": "03_support_friction.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 0.3333333333333333,
+      "top1_correct": false,
+      "semantic_relevance": 0.7503075930444036,
+      "latency_s": 0.0
+    },
+    {
+      "question": "The team logs in much less than last month. How do I start the conversation?",
+      "expected": "02_low_adoption.md",
+      "retrieved_top1": "resolved ticket (billing)",
+      "hit_at_k": false,
+      "reciprocal_rank": 0.0,
+      "top1_correct": false,
+      "semantic_relevance": 0.8447605063625543,
+      "latency_s": 0.0
+    },
+    {
+      "question": "The account has three unresolved bug tickets and is frustrated.",
+      "expected": "03_support_friction.md",
+      "retrieved_top1": "03_support_friction.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.8312533787025883,
+      "latency_s": 0.0
+    },
+    {
+      "question": "Their renewal payment failed twice. Should I call them about product adoption?",
+      "expected": "04_failed_payments.md",
+      "retrieved_top1": "04_failed_payments.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.636792102795128,
+      "latency_s": 0.0
+    },
+    {
+      "question": "The customer says the price increase is too much.",
+      "expected": "05_price_objection.md",
+      "retrieved_top1": "05_price_objection.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.8810291163829895,
+      "latency_s": 0.0
+    },
+    {
+      "question": "An annual customer renews in 40 days. When should we reach out?",
+      "expected": "06_annual_renewals.md",
+      "retrieved_top1": "06_annual_renewals.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.666534574662211,
+      "latency_s": 0.0
+    },
+    {
+      "question": "Which accounts should we NOT contact proactively?",
+      "expected": "07_who_not_to_contact.md",
+      "retrieved_top1": "07_who_not_to_contact.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.7586692300832782,
+      "latency_s": 0.0
+    },
+    {
+      "question": "How do I log the outreach so the experiment stays valid?",
+      "expected": "08_experiment_protocol.md",
+      "retrieved_top1": "08_experiment_protocol.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.8253932660015426,
+      "latency_s": 0.0010006427764892578
+    },
+    {
+      "question": "Customer cannot connect the Salesforce integration during onboarding.",
+      "expected": "01_onboarding_rescue.md",
+      "retrieved_top1": "01_onboarding_rescue.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.581814675168719,
+      "latency_s": 0.0
+    },
+    {
+      "question": "Usage of an education customer dropped in July. Is that a churn risk?",
+      "expected": "02_low_adoption.md",
+      "retrieved_top1": "02_low_adoption.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.5442607480258812,
+      "latency_s": 0.0
+    },
+    {
+      "question": "A card expired and dunning emails are going out.",
+      "expected": "04_failed_payments.md",
+      "retrieved_top1": "04_failed_payments.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.9223363426281141,
+      "latency_s": 0.0
+    },
+    {
+      "question": "Can I offer a discount to someone who is about to cancel?",
+      "expected": "05_price_objection.md",
+      "retrieved_top1": "05_price_objection.md",
+      "hit_at_k": true,
+      "reciprocal_rank": 1.0,
+      "top1_correct": true,
+      "semantic_relevance": 0.6696834980515709,
+      "latency_s": 0.0
+    }
+  ]
+}

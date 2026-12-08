@@ -1,0 +1,48 @@
+# Real-data validation track: KKBox WSDM Cup 2018 (music streaming, B2C). Download it yourself
+# from Kaggle (rules must be accepted; data not redistributable). Logs span 2015-01-01..2017-03-31.
+project:
+  seed: 42
+
+paths:
+  raw_dir: data/raw/kkbox_schema
+  processed_dir: data/processed/kkbox
+  reports_dir: reports/kkbox
+  artifacts_dir: artifacts/kkbox
+
+scoring:
+  first_monday: "2015-03-02"
+  horizon_days: 30
+  grace_days: 30          # KKBox churn = no renewal within 30 days of expiry -> labels final at t+60
+  data_end: "2017-03-31"  # last day of the KKBox logs
+  capacity: 100
+
+splits:
+  train_end: "2016-05-30"
+  val_weeks: 8
+  test_weeks: 8
+
+experiment:               # not run on KKBox (no outreach data); kept for config completeness
+  enrollment_weeks: 1
+  pool_size: 200
+  treat_per_week: 100
+  salt: "kkbox-unused"
+  alpha: 0.05
+  power: 0.80
+  baseline_churn: 0.20
+  mde_pp: 0.03
+  cost_per_contact: 15.0
+  value_per_save: 600.0
+  reach_rate: 0.65
+  sim_truth: {save_prob_by_driver: {}, backfire_prob: 0.0}
+
+synthetic: {start_date: "2015-01-01", n_initial_accounts: 0, daily_signups: 0, price_increase_date: "2016-01-01", incident_days_per_year: 0}
+
+models:
+  xgb_search_iter: 12
+  random_state: 42
+
+llm:
+  provider: offline
+  chat_model: "gpt-4.1-mini"
+  embedding_model: "text-embedding-3-small"
+  max_briefs: 10

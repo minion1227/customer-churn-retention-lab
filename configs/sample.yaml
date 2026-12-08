@@ -1,0 +1,61 @@
+# Small world for tests and CI (runs in well under a minute). Same calendar as config.yaml,
+# ~1/10 the accounts, capacity scaled to 20 calls/week.
+project:
+  seed: 7
+
+paths:
+  raw_dir: data/sample/raw
+  processed_dir: artifacts/sample/processed
+  reports_dir: artifacts/sample/reports
+  artifacts_dir: artifacts/sample
+
+synthetic:
+  start_date: "2023-01-01"
+  n_initial_accounts: 700
+  daily_signups: 0.9
+  price_increase_date: "2024-07-01"
+  incident_days_per_year: 6
+
+scoring:
+  first_monday: "2023-03-06"
+  horizon_days: 30
+  grace_days: 0
+  capacity: 20
+
+splits:
+  train_end: "2024-12-30"
+  val_weeks: 13
+  test_weeks: 13
+
+experiment:
+  enrollment_weeks: 30
+  pool_size: 40
+  risk_threshold: auto
+  treat_per_week: 20
+  salt: "retention-outreach-2025"
+  alpha: 0.05
+  power: 0.80
+  baseline_churn: auto
+  mde_pp: 0.03
+  cost_per_contact: 15.0
+  value_per_save: 600.0
+  reach_rate: 0.65
+  sim_truth:
+    save_prob_by_driver:
+      onboarding: 0.40
+      low_engagement: 0.30
+      support_friction: 0.20
+      price: 0.08
+      budget: 0.02
+      involuntary: 0.03
+    backfire_prob: 0.004
+
+models:
+  xgb_search_iter: 3
+  random_state: 42
+
+llm:
+  provider: offline
+  chat_model: "gpt-4.1-mini"
+  embedding_model: "text-embedding-3-small"
+  max_briefs: 5

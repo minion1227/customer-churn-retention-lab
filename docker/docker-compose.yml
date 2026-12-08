@@ -1,0 +1,74 @@
+# Local "production-like" stack:
+#   postgres  - operational database (raw tables, weekly lists, experiment assignments)
+#   redis     - API response cache
+#   mongo     - document store for LLM call-prep briefs
+#   api       - FastAPI service for the retention team's tools
+#   airflow   - runs the Monday scoring DAG (airflow/dags/weekly_churn_scoring.py)
+#
+#   make data models          # build artifacts on the host first (or run them inside the api container)
+#   docker compose -f docker/docker-compose.yml up --build
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: churn
+      POSTGRES_PASSWORD: churn
+      POSTGRES_DB: churnlab
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U churn -d churnlab"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: [mongodata:/data/db]
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://churn:churn@postgres:5432/churnlab
+      REDIS_URL: redis://redis:6379/0
+      MONGO_URL: mongodb://mongo:27017
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ../data:/app/data
+      - ../artifacts:/app/artifacts
+      - ../reports:/app/reports
+    ports: ["8000:8000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+      mongo: {condition: service_started}
+
+  airflow:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.airflow
+    command: standalone
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/airflow/dags
+      CHURNLAB_HOME: /opt/churnlab
+      DATABASE_URL: postgresql+psycopg://churn:churn@postgres:5432/churnlab
+      MONGO_URL: mongodb://mongo:27017
+    volumes:
+      - ../airflow/dags:/opt/airflow/dags
+      - ../data:/opt/churnlab/data
+      - ../artifacts:/opt/churnlab/artifacts
+      - ../reports:/opt/churnlab/reports
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  mongodata:

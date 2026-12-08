@@ -1,0 +1,27 @@
+{
+  "embedder": "tfidf-lsa-128",
+  "topics": {
+    "0": "topic_0_feature_request",
+    "1": "topic_1_bug",
+    "2": "topic_2_how_to",
+    "3": "topic_3_setup",
+    "4": "topic_4_bug",
+    "5": "topic_5_bug",
+    "6": "topic_6_billing",
+    "7": "topic_7_how_to"
+  },
+  "ablation": [
+    {
+      "feature_set": "structured features only",
+      "precision_at_k": 0.333076923076923,
+      "hits_at_k": 33.30769230769231,
+      "pr_auc": 0.13024660134393415
+    },
+    {
+      "feature_set": "structured + ticket-text features",
+      "precision_at_k": 0.3346153846153846,
+      "hits_at_k": 33.46153846153846,
+      "pr_auc": 0.13196919907372856
+    }
+  ]
+}

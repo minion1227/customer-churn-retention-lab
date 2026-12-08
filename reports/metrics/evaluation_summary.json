@@ -1,0 +1,195 @@
+{
+  "headline": [
+    {
+      "model": "Usage-drop rule",
+      "precision@100": 0.09615384615384617,
+      "hits per 100 calls": 9.615384615384615,
+      "recall@100": 0.024194065585168942,
+      "lift@100": 4.544419770749634,
+      "PR-AUC": 0.0449019176951765,
+      "ROC-AUC": 0.6522135061562317,
+      "F1@100": 0.03864942270742641,
+      "val precision@100": 0.09230769230769233
+    },
+    {
+      "model": "Logistic regression",
+      "precision@100": 0.21461538461538462,
+      "hits per 100 calls": 21.46153846153846,
+      "recall@100": 0.05414477717936895,
+      "lift@100": 10.169599218337764,
+      "PR-AUC": 0.08382209430986858,
+      "ROC-AUC": 0.7514175491962551,
+      "F1@100": 0.08644516845205089,
+      "val precision@100": 0.18076923076923077
+    },
+    {
+      "model": "Decision tree (depth-limited)",
+      "precision@100": 0.3261538461538462,
+      "hits per 100 calls": 32.61538461538461,
+      "recall@100": 0.08217525389895444,
+      "lift@100": 15.43532459939778,
+      "PR-AUC": 0.09299857973193507,
+      "ROC-AUC": 0.754800539070568,
+      "F1@100": 0.1312363127225848,
+      "val precision@100": 0.31923076923076926
+    },
+    {
+      "model": "Random forest",
+      "precision@100": 0.31846153846153846,
+      "hits per 100 calls": 31.846153846153847,
+      "recall@100": 0.0802307311879526,
+      "lift@100": 15.069950183577943,
+      "PR-AUC": 0.1266814117185611,
+      "ROC-AUC": 0.7946583382464995,
+      "F1@100": 0.12813378537535447,
+      "val precision@100": 0.31769230769230766
+    },
+    {
+      "model": "XGBoost",
+      "precision@100": 0.333076923076923,
+      "hits per 100 calls": 33.30769230769231,
+      "recall@100": 0.08399347502339133,
+      "lift@100": 15.776593091366694,
+      "PR-AUC": 0.13024660134393415,
+      "ROC-AUC": 0.8044666701864831,
+      "F1@100": 0.13411577922671947,
+      "val precision@100": 0.33076923076923076
+    },
+    {
+      "model": "MLP (PyTorch)",
+      "precision@100": 0.31,
+      "hits per 100 calls": 31.0,
+      "recall@100": 0.07810126156872907,
+      "lift@100": 14.669911386639601,
+      "PR-AUC": 0.12503083466985004,
+      "ROC-AUC": 0.8010902657921721,
+      "F1@100": 0.12473128602386749,
+      "val precision@100": 0.2907692307692308
+    }
+  ],
+  "paired_vs_rule": [
+    {
+      "model": "Logistic regression",
+      "extra hits / week vs rule": 11.846153846153847,
+      "95% CI low": 9.923076923076923,
+      "95% CI high": 13.692307692307692,
+      "weeks better": 13,
+      "weeks worse": 0,
+      "sign-test p": 0.000244140625
+    },
+    {
+      "model": "Decision tree (depth-limited)",
+      "extra hits / week vs rule": 23.0,
+      "95% CI low": 20.923076923076923,
+      "95% CI high": 24.846153846153847,
+      "weeks better": 13,
+      "weeks worse": 0,
+      "sign-test p": 0.000244140625
+    },
+    {
+      "model": "Random forest",
+      "extra hits / week vs rule": 22.23076923076923,
+      "95% CI low": 20.615384615384617,
+      "95% CI high": 23.846153846153847,
+      "weeks better": 13,
+      "weeks worse": 0,
+      "sign-test p": 0.000244140625
+    },
+    {
+      "model": "XGBoost",
+      "extra hits / week vs rule": 23.692307692307693,
+      "95% CI low": 21.615384615384617,
+      "95% CI high": 25.846153846153847,
+      "weeks better": 13,
+      "weeks worse": 0,
+      "sign-test p": 0.000244140625
+    },
+    {
+      "model": "MLP (PyTorch)",
+      "extra hits / week vs rule": 21.384615384615383,
+      "95% CI low": 19.692307692307693,
+      "95% CI high": 23.0,
+      "weeks better": 13,
+      "weeks worse": 0,
+      "sign-test p": 0.000244140625
+    }
+  ],
+  "xgb_vs_logistic": {
+    "metric": "hits_at_k",
+    "mean_diff": 11.846153846153847,
+    "ci_low": 9.923076923076923,
+    "ci_high": 13.846153846153847,
+    "weeks_a_better": 13,
+    "weeks_b_better": 0,
+    "weeks_tied": 0,
+    "sign_test_p": 0.000244140625
+  },
+  "point_in_time": [
+    {
+      "scoring_date": "2025-06-02",
+      "accounts": 18788,
+      "same_population": true,
+      "mismatched_features": "none",
+      "passed": true
+    },
+    {
+      "scoring_date": "2025-07-14",
+      "accounts": 18800,
+      "same_population": true,
+      "mismatched_features": "none",
+      "passed": true
+    },
+    {
+      "scoring_date": "2025-08-25",
+      "accounts": 18765,
+      "same_population": true,
+      "mismatched_features": "none",
+      "passed": true
+    }
+  ],
+  "split_gaps": [
+    {
+      "earlier_block": "train",
+      "later_block": "val",
+      "last_monday_earlier": "2024-12-30",
+      "its_label_window_closes": "2025-01-29",
+      "first_monday_later": "2025-02-03",
+      "gap_days": 35,
+      "passed": true
+    },
+    {
+      "earlier_block": "val",
+      "later_block": "test",
+      "last_monday_earlier": "2025-04-28",
+      "its_label_window_closes": "2025-05-28",
+      "first_monday_later": "2025-06-02",
+      "gap_days": 35,
+      "passed": true
+    },
+    {
+      "earlier_block": "test",
+      "later_block": "experiment",
+      "last_monday_earlier": "2025-08-25",
+      "its_label_window_closes": "2025-09-24",
+      "first_monday_later": "2025-09-29",
+      "gap_days": 35,
+      "passed": true
+    }
+  ],
+  "leaky_demo": [
+    {
+      "feature_set": "honest features",
+      "test_precision_at_k": 0.3261538461538462,
+      "test_recall_at_k": 0.08234068755658959,
+      "test_pr_auc": 0.1295467211281106,
+      "test_roc_auc": 0.804188796405671
+    },
+    {
+      "feature_set": "honest + leaky features",
+      "test_precision_at_k": 0.6653846153846152,
+      "test_recall_at_k": 0.16745931386907878,
+      "test_pr_auc": 0.3987116591668704,
+      "test_roc_auc": 0.9620853694245243
+    }
+  ]
+}

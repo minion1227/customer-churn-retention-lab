@@ -1,0 +1,73 @@
+# Customer Churn & Retention Lab — single source of truth for dates, capacity and economics.
+# Every number that drives a decision lives here so it is visible and pre-registered.
+
+project:
+  seed: 42
+
+paths:
+  raw_dir: data/raw/synthetic          # generator output (or data/raw/kkbox_schema for KKBox)
+  processed_dir: data/processed
+  reports_dir: reports
+  artifacts_dir: artifacts
+
+# ---------------------------------------------------------------------------
+# Synthetic subscription-software world (CLEARLY SIMULATED DATA)
+# ---------------------------------------------------------------------------
+synthetic:
+  start_date: "2023-01-01"
+  n_initial_accounts: 20000     # accounts already subscribed on start_date
+  daily_signups: 26.0           # Poisson mean of new accounts per day
+  price_increase_date: "2024-07-01"   # Basic plan +$10/month -> temporary churn spike
+  incident_days_per_year: 6     # product incidents that spike bug tickets
+
+# ---------------------------------------------------------------------------
+# Scoring and backtest calendar
+# ---------------------------------------------------------------------------
+scoring:
+  first_monday: "2023-03-06"    # needs 60 days of history for usage-change features
+  horizon_days: 30              # label: paid subscription ends in (t, t + 30 days]
+  grace_days: 0                 # no win-back window: churn is final at end_date
+  capacity: 100                 # retention team contacts per week
+
+splits:
+  train_end: "2024-12-30"       # last training Monday
+  val_weeks: 13
+  test_weeks: 13
+  # Gap rule: every evaluation Monday must be > last earlier-block Monday + horizon_days.
+
+# ---------------------------------------------------------------------------
+# Retention experiment (pre-registered design; outcomes are SIMULATED)
+# ---------------------------------------------------------------------------
+experiment:
+  enrollment_weeks: 30
+  pool_size: 200                # weekly cohort cap: 2 x capacity (100 treatment + 100 control)
+  risk_threshold: auto          # calibrated churn probability; auto = chosen by a pre-launch dry run
+  treat_per_week: 100           # = capacity
+  salt: "retention-outreach-2025"
+  alpha: 0.05
+  power: 0.80
+  baseline_churn: auto          # planning baseline = churn of the top-200 pool in the last closed (test) weeks
+  mde_pp: 0.03                  # smallest worthwhile absolute reduction (3 pp)
+  cost_per_contact: 15.0        # USD: ~20 min of a support specialist incl. overhead
+  value_per_save: 600.0         # USD: gross margin of a retained account over 12 months
+  reach_rate: 0.65              # share of treated accounts that actually engage with outreach
+  # Ground truth used ONLY by the simulator (never by the analysis code):
+  sim_truth:
+    save_prob_by_driver:        # P(outreach prevents churn | reached, would have churned)
+      onboarding: 0.40
+      low_engagement: 0.30
+      support_friction: 0.20
+      price: 0.08
+      budget: 0.02
+      involuntary: 0.03
+    backfire_prob: 0.004        # P(outreach triggers churn | would have stayed) — "sleeping dogs"
+
+models:
+  xgb_search_iter: 12
+  random_state: 42
+
+llm:
+  provider: auto                # auto -> OpenAI if OPENAI_API_KEY is set, else offline fallback
+  chat_model: "gpt-4.1-mini"    # override with OPENAI_CHAT_MODEL
+  embedding_model: "text-embedding-3-small"   # override with OPENAI_EMBEDDING_MODEL
+  max_briefs: 100

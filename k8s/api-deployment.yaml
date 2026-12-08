@@ -1,0 +1,59 @@
+# Kubernetes manifests for the scoring API (e.g. `kind create cluster` locally, or EKS).
+# The image is built from docker/Dockerfile and pushed to a registry (see docs/deploy_aws.md).
+# Model artifacts and the latest snapshots are mounted read-only from a PVC filled by the weekly job.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: churnlab-api
+  labels: {app: churnlab-api}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: churnlab-api}
+  template:
+    metadata:
+      labels: {app: churnlab-api}
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/YOUR_GITHUB_USER/churnlab-api:0.1.0
+          ports: [{containerPort: 8000}]
+          env:
+            - {name: REDIS_URL, value: "redis://churnlab-redis:6379/0"}
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: churnlab-secrets, key: database-url}}
+          resources:
+            requests: {cpu: "250m", memory: "512Mi"}
+            limits: {cpu: "1", memory: "1Gi"}
+          readinessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            periodSeconds: 30
+          volumeMounts:
+            - {name: artifacts, mountPath: /app/artifacts, readOnly: true}
+            - {name: artifacts, mountPath: /app/data/processed, subPath: processed, readOnly: true}
+      volumes:
+        - name: artifacts
+          persistentVolumeClaim: {claimName: churnlab-artifacts}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: churnlab-api
+spec:
+  selector: {app: churnlab-api}
+  ports: [{port: 80, targetPort: 8000}]
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: churnlab-api
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: churnlab-api}
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}

@@ -1,0 +1,240 @@
+{
+  "design": {
+    "expected_treated_per_week": 99.0,
+    "baseline_churn": 0.13858695652173914,
+    "mde_reduction": 0.03,
+    "break_even_reduction": 0.025,
+    "mde_vs_break_even": "MDE above break-even: a detectable effect would also be profitable",
+    "alpha": 0.05,
+    "power": 0.8,
+    "cohens_h": 0.09131142882460186,
+    "n_treatment": 1883,
+    "n_control": 1883,
+    "enrollment_weeks": 19.02020202020202,
+    "weeks_to_readout": 23.305916305916305,
+    "planned_enrollment_weeks": 30,
+    "planned_n_per_arm": 2970,
+    "n_treatment_if_mde_were_per_reached_account": 4628
+  },
+  "risk_threshold": 0.1,
+  "dry_run": [
+    {
+      "threshold": 0.03,
+      "first_week_cohort": 200,
+      "new_per_week": 200.0,
+      "min_per_week": 200,
+      "control_churn": 0.13923076923076924
+    },
+    {
+      "threshold": 0.04,
+      "first_week_cohort": 200,
+      "new_per_week": 200.0,
+      "min_per_week": 200,
+      "control_churn": 0.13923076923076924
+    },
+    {
+      "threshold": 0.05,
+      "first_week_cohort": 200,
+      "new_per_week": 200.0,
+      "min_per_week": 200,
+      "control_churn": 0.13923076923076924
+    },
+    {
+      "threshold": 0.06,
+      "first_week_cohort": 200,
+      "new_per_week": 200.0,
+      "min_per_week": 200,
+      "control_churn": 0.13923076923076924
+    },
+    {
+      "threshold": 0.08,
+      "first_week_cohort": 200,
+      "new_per_week": 200.0,
+      "min_per_week": 200,
+      "control_churn": 0.13923076923076924
+    },
+    {
+      "threshold": 0.1,
+      "first_week_cohort": 200,
+      "new_per_week": 198.0,
+      "min_per_week": 182,
+      "control_churn": 0.13858695652173914
+    },
+    {
+      "threshold": 0.12,
+      "first_week_cohort": 157,
+      "new_per_week": 144.5,
+      "min_per_week": 119,
+      "control_churn": 0.15758857747223692
+    },
+    {
+      "threshold": 0.15,
+      "first_week_cohort": 60,
+      "new_per_week": 68.58333333333333,
+      "min_per_week": 50,
+      "control_churn": 0.19026047565118911
+    },
+    {
+      "threshold": 0.2,
+      "first_week_cohort": 20,
+      "new_per_week": 21.0,
+      "min_per_week": 12,
+      "control_churn": 0.23897058823529413
+    }
+  ],
+  "srm": {
+    "n_treatment": 2094,
+    "n_control": 2080,
+    "chi2": 0.04695735505510302,
+    "p_value": 0.8284449082682942,
+    "srm_detected": false
+  },
+  "itt": {
+    "n_t": 2094,
+    "x_t": 274,
+    "n_c": 2080,
+    "x_c": 306,
+    "churn_treatment": 0.1308500477554919,
+    "churn_control": 0.14711538461538462,
+    "reduction": 0.01626533685989273,
+    "ci_low": -0.004735658090759334,
+    "ci_high": 0.037279380109558946,
+    "z": 1.5189946960813427,
+    "p_value": 0.12876383103905722,
+    "relative_reduction": 0.11056176689077413
+  },
+  "adjusted": {
+    "reduction": 0.014540116442241744,
+    "se": 0.010523757315007572,
+    "ci_low": -0.006086447895173095,
+    "ci_high": 0.03516668077965658,
+    "p_value": 0.16708015264265863,
+    "se_unadjusted": 0.010709331082655751,
+    "variance_reduction": 0.034356195289904634
+  },
+  "cace": {
+    "reach_rate": 0.6552053486150907,
+    "cace_reduction": 0.024824792554384387,
+    "cace_ci_low": -0.007227746386333853,
+    "cace_ci_high": 0.056897246318816645
+  },
+  "economics": {
+    "cost_per_contact": 15.0,
+    "value_per_save": 600.0,
+    "saves_per_100_contacts": 1.6265336859892732,
+    "cost_per_save": 922.2065383095253,
+    "cost_per_save_ci": [
+      401.8649968629669,
+      Infinity
+    ],
+    "net_value_per_contact": -5.24079788406436,
+    "net_value_ci": [
+      -17.8413948544556,
+      7.367628065735367
+    ],
+    "net_value_per_100_contacts": -524.079788406436,
+    "break_even_reduction": 0.025
+  },
+  "p_reduction_gt_break_even": 0.20752,
+  "p_reduction_gt_0": 0.935915,
+  "decision": {
+    "net_value_ci_low": -17.8413948544556,
+    "net_value_ci_high": 7.367628065735367,
+    "verdict": "ITERATE / PAUSE: point estimate is not profitable; redesign the intervention."
+  },
+  "true_effect_simulated": 0.02747908481073311,
+  "monte_carlo": {
+    "n_sims": 300,
+    "true_effect_mean": 0.02747908481073311,
+    "unadj": {
+      "bias": -0.0007487778286352953,
+      "rmse": 0.01152827980205577,
+      "mae": 0.009296287337905888,
+      "ci_coverage": 0.9433333333333334,
+      "power": 0.67
+    },
+    "adj": {
+      "bias": -0.0008843479440539163,
+      "rmse": 0.011085298314893256,
+      "mae": 0.008833289726264832,
+      "ci_coverage": 0.9366666666666666,
+      "power": 0.7
+    }
+  },
+  "peeking": {
+    "n_sims": 1000,
+    "n_looks": 27,
+    "false_positive_rate_final_look_only": 0.069,
+    "false_positive_rate_any_weekly_look": 0.232,
+    "mc_se_at_alpha": 0.006892024376045111
+  },
+  "calibration_brier": 0.018914672669914936,
+  "calibration": {
+    "brier": 0.018914672669914936,
+    "log_loss": 0.08429347689149598,
+    "mean_p": 0.018418148792008655,
+    "base_rate": 0.0205141558231349,
+    "tail_abs_error": 0.0020960070311262465,
+    "topk_actual_per_week": 21.733333333333334,
+    "topk_expected_per_week": 18.587429753254234,
+    "topk_actual_over_expected": 1.1692489828793207,
+    "topk_weekly_abs_error": 3.514546997505276,
+    "method": "beta",
+    "tail_table": [
+      {
+        "band": "0-50%",
+        "n": 284194,
+        "obs": 0.004887506421669704,
+        "pred": 0.004377494831715075
+      },
+      {
+        "band": "50-80%",
+        "n": 170516,
+        "obs": 0.01783410354453541,
+        "pred": 0.016170331917756253
+      },
+      {
+        "band": "80-90%",
+        "n": 56839,
+        "obs": 0.034113900666795684,
+        "pred": 0.030795618309038104
+      },
+      {
+        "band": "90-95%",
+        "n": 28419,
+        "obs": 0.05468172701361765,
+        "pred": 0.049951516853409685
+      },
+      {
+        "band": "95-98%",
+        "n": 17052,
+        "obs": 0.08585503166783955,
+        "pred": 0.08012482667133693
+      },
+      {
+        "band": "98-99%",
+        "n": 5684,
+        "obs": 0.13353272343420128,
+        "pred": 0.11975928535342599
+      },
+      {
+        "band": "99-99.5%",
+        "n": 2842,
+        "obs": 0.18015482054890922,
+        "pred": 0.1574846401654967
+      },
+      {
+        "band": "99.5-99.9%",
+        "n": 2273,
+        "obs": 0.3141223053233612,
+        "pred": 0.25527718080738493
+      },
+      {
+        "band": "99.9-100%",
+        "n": 569,
+        "obs": 0.5061511423550088,
+        "pred": 0.3910644356786481
+      }
+    ]
+  }
+}
