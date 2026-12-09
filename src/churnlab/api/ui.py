@@ -13,6 +13,7 @@ from functools import lru_cache
 import pandas as pd
 from fastapi import APIRouter, HTTPException
 
+from churnlab.api.params import ListSize
 from churnlab.evaluation.explain import shap_reasons
 from churnlab.evaluation.metrics import summarize, weekly_metrics
 from churnlab.models.features import FEATURES
@@ -76,20 +77,17 @@ def weeks():
 
 
 @router.get("/week/{week}")
-def week_view(week: str, k: int | None = None):
+def week_view(week: str, k: ListSize = None):
     api = _api()
     cfg, _, _, xgb, _ = api._state()
+    wk = api.parse_week(week)  # validate and canonicalize before touching the cache
+    week = str(wk.date())
     k = k or cfg.capacity
     key = f"ui:week:{week}:{k}"
     if (hit := api.cache.get(key)) is not None:
         return hit
-    cur = api._score_week(pd.Timestamp(week))
-    callable_ = cur[cur["in_dunning"] == 0]
-    top = (
-        callable_.sort_values("churn_probability", ascending=False, kind="stable")
-        .head(k)
-        .reset_index(drop=True)
-    )
+    cur = api._score_week(wk)
+    top = api.call_list_order(cur).head(k)
     top["reasons"] = shap_reasons(xgb, top)["reasons"].to_numpy()
     closed = bool(cur["label_complete"].all())
     summary = {

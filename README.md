@@ -138,7 +138,7 @@ airflow/ docker/ k8s/      weekly DAG · compose stack · API deployment + scori
 spark/                     PySpark job that pre-aggregates KKBox's 30 GB listening logs
 R/                         independent R cross-check of the experiment analysis
 dashboards/                Tableau / Power BI extracts and layout
-tests/                     41 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
+tests/                     47 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
 ```
 
 ## Quickstart
@@ -146,7 +146,7 @@ tests/                     41 tests: SQL on hand-built worlds, leakage guards, m
 ```bash
 uv sync --all-extras          # Python 3.12, pinned by uv.lock
 make all                      # generate → snapshots → train → evaluate → score → experiment → monitor → dashboards → llm
-make test                     # 41 tests
+make test                     # 47 tests
 make notebooks                # execute the three notebooks
 ```
 

@@ -8,10 +8,19 @@
   const memo = new Map();
   function api(path) {
     if (memo.has(path)) return memo.get(path);
-    const p = fetch(path).then(async (r) => {
+    const p = fetch(path).catch(() => {
+      const err = new Error("Can't reach the API server. Check that it is running, then try again.");
+      err.network = true;
+      throw err;
+    }).then(async (r) => {
       if (!r.ok) {
         let msg = r.statusText;
-        try { msg = (await r.json()).detail || msg; } catch (e) { /* not JSON */ }
+        try {
+          const d = (await r.json()).detail;
+          // FastAPI validation errors arrive as a list of {loc, msg}; show their messages
+          if (Array.isArray(d)) msg = d.map((x) => x.msg || String(x)).join("; ");
+          else if (d) msg = String(d);
+        } catch (e) { /* not JSON */ }
         const err = new Error(msg);
         err.status = r.status;
         throw err;
@@ -80,10 +89,34 @@
     return `in ${d}d`;
   }
   function errorView(e) {
+    const msg = e.message || String(e);
+    const badInput = e.status === 400 || e.status === 422;
+    // The pipeline hint helps when the server failed, the page itself broke on partial artifacts
+    // (no HTTP status), or the server says a file is missing. The regex only reads 404s, whose
+    // messages never echo free text from the address, so a URL cannot switch the hint on.
+    const artifactHint = !e.network && (!e.status || e.status >= 500 ||
+      (e.status === 404 && /run the pipeline|run `churnlab/.test(msg)));
+    const title = e.network ? "Server unreachable" : e.status === 404 ? "Not found" : badInput ? "Check the address" : "Something went wrong";
+    // a link to the address you are already on fires no hashchange, so skip it there
+    const atLatestWeek = ["", "#", "#/", "#/week"].includes(location.hash);
     return h("div", { class: "error" },
-      h("h2", { text: e.status === 404 ? "Not found" : "Something went wrong" }),
-      h("p", { class: "muted", text: e.message || String(e) }),
-      h("p", { class: "small muted" }, "Artifacts come from the pipeline: run ", h("code", { text: "make all" }), " (or the ", h("code", { text: "churnlab" }), " stages) first."));
+      h("h2", { text: title }),
+      h("p", { class: "muted", text: msg }),
+      artifactHint
+        ? h("p", { class: "small muted" }, "Artifacts come from the pipeline: run ", h("code", { text: "make all" }), " (or the ", h("code", { text: "churnlab" }), " stages) first.")
+        : null,
+      h("p", { class: "error-actions" },
+        // retrying a bad address cannot help; anything else may be transient
+        badInput ? null : h("button", { class: "btn", type: "button", text: "Try again", onclick: () => route() }),
+        atLatestWeek ? null : h("a", { href: "#/week", text: "Back to this week's call list" })));
+  }
+  function safeDecode(s) {
+    try { return decodeURIComponent(s); } catch (e) { return s; }
+  }
+  function badRequest(message) {
+    const err = new Error(message);
+    err.status = 422;
+    return err;
   }
 
   /* Sortable table. columns: [{key,label,num,sort,render(row)->node|string}] */
@@ -225,14 +258,19 @@
 
   // ------------------------------------------------------------------ view: account
   async function viewAccount(r) {
-    const id = r.arg;
-    if (!id) {
+    if (!r.arg) {
       setTitle("Account lookup", "Risk history, reasons and experiment arm for one account");
       const weeks = await api("/api/weeks");
       const latest = await api(`/api/week/${weeks.latest}`);
       const input = h("input", { inputmode: "numeric", placeholder: "e.g. 42395", "aria-label": "Account id" });
-      const form = h("form", { class: "filters", onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) location.hash = `#/account/${input.value.trim()}`; } },
-        h("label", { class: "field" }, "Account id", input), h("button", { class: "btn", type: "submit", text: "Open account" }));
+      const hint = h("span", { class: "small muted", role: "status" });
+      const form = h("form", { class: "filters", onsubmit: (e) => {
+        e.preventDefault();
+        const v = input.value.trim();
+        if (/^\d+$/.test(v)) location.hash = `#/account/${v}`;
+        else hint.textContent = v ? "Account ids are whole numbers, e.g. 42395." : "";
+      } },
+        h("label", { class: "field" }, "Account id", input), h("button", { class: "btn", type: "submit", text: "Open account" }), hint);
       const top = latest.accounts.slice(0, 8).map((a) =>
         h("a", { class: "chip lead", href: `#/account/${a.account_id}`, text: `#${a.rank} · ${a.account_id} · ${pct(a.churn_probability)}` }));
       return h("div", { class: "stack" },
@@ -240,6 +278,8 @@
         card(`Top of this week's list (${fmtLongDate(weeks.latest)})`, null, h("div", { class: "chips" }, top)));
     }
 
+    const id = safeDecode(r.arg);  // tolerate %31%32 (=12) and a stray "%"
+    if (!/^\d+$/.test(id)) throw badRequest(`"${id}" is not an account id: ids are whole numbers, e.g. 42395.`);
     const hist = await api(`/api/accounts/${id}/history`);
     const week = r.params.get("w") && hist.history.some((x) => x.week === r.params.get("w")) ? r.params.get("w") : hist.last_week;
     const detail = await api(`/accounts/${id}?week=${week}`);
@@ -335,7 +375,8 @@
         isNum(xr["95% CI low"]) ? `95% CI ${signed(xr["95% CI low"], 1)} to ${signed(xr["95% CI high"], 1)} (bootstrap over weeks)` : null),
       tile("Weeks XGBoost beat the rule", `${xr["weeks better"] ?? "–"}`, `of ${d.weekly.length / d.models.length}`, `PR-AUC ${num(xgb.pr_auc, 3)} vs ${num(rule.pr_auc, 3)} (base rate ${pct(xgb.base_rate, 1)})`));
 
-    const shown = ["xgboost", "random_forest", "logistic_regression", "usage_drop_rule"];
+    // the rule and XGBoost are always trained; the others only when their family was selected
+    const shown = ["xgboost", "random_forest", "logistic_regression", "usage_drop_rule"].filter((m) => by[m]);
     const weeksList = [...new Set(d.weekly.map((w) => w.week))].sort();
     const val = (m, w) => { const r = d.weekly.find((x) => x.model === m && x.week === w); return r ? r.hits_at_k : null; };
     const baseRate = d.weekly.filter((w) => w.model === "xgboost").reduce((a, w) => a + w.base_rate, 0) / weeksList.length;

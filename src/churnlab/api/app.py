@@ -18,21 +18,26 @@ Endpoints
 from __future__ import annotations
 
 import json
+import re
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
 import joblib
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from churnlab.api.cache import Cache
+from churnlab.api.params import ListSize
 from churnlab.config import load_config
 from churnlab.evaluation.explain import shap_reasons
 from churnlab.models.calibration import base_pipeline
-from churnlab.models.features import FEATURES, add_derived
+from churnlab.models.features import FEATURES, NUMERIC, add_derived
 from churnlab.pipeline import Paths
 
 app = FastAPI(
@@ -41,6 +46,36 @@ app = FastAPI(
     description="Weekly churn-risk list and experiment assignments. Data is SYNTHETIC.",
 )
 cache = Cache()
+
+_ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def invalid(loc: tuple, msg: str, value=None) -> RequestValidationError:
+    """A 422 shaped like FastAPI's own validation errors, as the OpenAPI schema declares."""
+    return RequestValidationError([{"type": "value_error", "loc": loc, "msg": msg, "input": value}])
+
+
+def parse_week(week: str, loc: tuple = ("path", "week")) -> pd.Timestamp:
+    """A scoring Monday written exactly as YYYY-MM-DD: no time of day, no zone, no 'today'.
+
+    Strict on purpose: one spelling per week keeps responses and cache keys canonical.
+    """
+    try:
+        if not _ISO_DATE.fullmatch(week):
+            raise ValueError(week)
+        return pd.Timestamp(date.fromisoformat(week))
+    except (ValueError, OverflowError):  # bad shape, impossible date, or year 0000
+        raise invalid(loc, f"invalid week {week!r}: expected a date as YYYY-MM-DD", week) from None
+
+
+def call_list_order(cur: pd.DataFrame) -> pd.DataFrame:
+    """The call list in the one order every endpoint uses: accounts in dunning go to billing, the
+    rest by risk (highest first), exact ties broken by account id so ranks never disagree."""
+    return (
+        cur[cur["in_dunning"] == 0]
+        .sort_values(["churn_probability", "account_id"], ascending=[False, True], kind="stable")
+        .reset_index(drop=True)
+    )
 
 
 @lru_cache
@@ -63,25 +98,25 @@ def _score_week(week: pd.Timestamp) -> pd.DataFrame:
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "cache": cache.backend}
+    return {"status": "ok", "cache": cache.status()}
 
 
 @app.get("/lists/latest")
-def latest_list(k: int | None = None):
+def latest_list(k: ListSize = None):
     _, _, _, _, snap = _state()
     return weekly_list(str(snap["scoring_date"].max().date()), k)
 
 
 @app.get("/lists/{week}")
-def weekly_list(week: str, k: int | None = None):
+def weekly_list(week: str, k: ListSize = None):
     cfg = _state()[0]
+    wk = parse_week(week)  # validate and canonicalize before touching the cache
+    week = str(wk.date())
     k = k or cfg.capacity
     key = f"list:{week}:{k}"
     if (hit := cache.get(key)) is not None:
         return hit
-    cur = _score_week(pd.Timestamp(week))
-    cur = cur[cur["in_dunning"] == 0]  # failing renewals -> billing workflow, not the call list
-    top = cur.sort_values("churn_probability", ascending=False).head(k).reset_index(drop=True)
+    top = call_list_order(_score_week(wk)).head(k)
     top["reasons"] = shap_reasons(_state()[3], top)["reasons"].to_numpy()
     out = {
         "scoring_date": week,
@@ -106,25 +141,28 @@ def weekly_list(week: str, k: int | None = None):
 @app.get("/accounts/{account_id}")
 def account_risk(account_id: int, week: str | None = None):
     _, _, _, xgb, snap = _state()
-    wk = pd.Timestamp(week) if week else snap["scoring_date"].max()
+    wk = parse_week(week, ("query", "week")) if week else snap["scoring_date"].max()
     cur = _score_week(wk)
     row = cur[cur["account_id"] == account_id]
     if row.empty:
+        if not (snap["account_id"] == account_id).any():
+            raise HTTPException(404, f"account {account_id} not found")
         raise HTTPException(
             404, "account not eligible that week (inactive or pending cancellation)"
         )
     # Rank on the same list the team calls: accounts in dunning go to billing, not the call list.
     in_dunning = bool(row["in_dunning"].iloc[0])
-    callable_ = cur[cur["in_dunning"] == 0]
     p = row["churn_probability"].iloc[0]
+    rank = None
+    if not in_dunning:
+        order = call_list_order(cur)["account_id"].to_numpy()
+        rank = int(np.flatnonzero(order == account_id)[0]) + 1
     return {
         "account_id": account_id,
         "scoring_date": str(wk.date()),
         "churn_probability": round(float(p), 4),
         "in_dunning": in_dunning,
-        "call_list_rank": None
-        if in_dunning
-        else int((callable_["churn_probability"] > p).sum()) + 1,
+        "call_list_rank": rank,
         "routed_to": "billing (dunning workflow)" if in_dunning else "retention call list",
         "eligible_accounts": len(cur),
         "reasons": shap_reasons(xgb, row.reset_index(drop=True))["reasons"].iloc[0],
@@ -140,12 +178,19 @@ class ScoreRequest(BaseModel):
 @app.post("/score")
 def score(req: ScoreRequest):
     _, _, prod, _, _ = _state()
-    row = pd.DataFrame([req.features])
+    loc = ("body", "features")
+    # Check and convert the payload first: problems here are the caller's (422) ...
     try:
-        row = add_derived(row)
-        p = float(prod.predict_proba(row[FEATURES])[:, 1][0])
+        x = add_derived(pd.DataFrame([req.features]))[FEATURES]
+        x[NUMERIC] = x[NUMERIC].apply(pd.to_numeric).astype(float)
+        if np.isinf(x[NUMERIC].to_numpy()).any():
+            raise ValueError("numeric features must be finite")
     except KeyError as e:
-        raise HTTPException(422, f"missing feature: {e}") from e
+        raise invalid(loc, f"missing feature: {e}") from None
+    except (ValueError, TypeError, OverflowError) as e:  # e.g. a count sent as text, or 1e400
+        raise invalid(loc, f"invalid feature value: {e}") from None
+    # ... but a failure inside the model is ours, so it stays a 500 that alerting can see.
+    p = float(prod.predict_proba(x)[:, 1][0])
     return {"churn_probability": round(p, 4)}
 
 

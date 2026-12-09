@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 
+import pandas as pd
 import pytest
 
 from churnlab.config import PROJECT_ROOT, load_config
@@ -94,3 +95,102 @@ def test_dashboard_data_endpoints_are_json_safe(client):
     assert c.get("/api/models").json()["models"]
     for path in ["/api/experiment", "/api/monitoring"]:  # optional pipeline stages
         assert c.get(path).status_code in (200, 404), path
+
+
+def _detail_text(r) -> str:
+    return " ".join(e["msg"] for e in r.json()["detail"])
+
+
+def _payload(api) -> dict:
+    row = api._state()[4].iloc[0].drop(["churn_30d", "churn_type"], errors="ignore")
+    return json.loads(row.to_json(date_format="iso"))
+
+
+def test_bad_input_is_a_client_error_not_a_crash(client):
+    """Malformed dates, out-of-range list sizes and bad feature values are 422s shaped like
+    FastAPI's own validation errors (as /openapi.json declares), never 500s."""
+    c, api = client
+    latest = str(api._state()[4]["scoring_date"].max().date())
+    bad_weeks = [
+        "not-a-date",
+        "nat",
+        "today",
+        "-1",
+        "0000-01-01",
+        "2024-13-45",
+        f"{latest}T23:59",  # time of day
+        f"{latest}T00:00Z",  # zone
+        "1677-09-21T00:12:43.145224193",  # used to overflow when floored to midnight
+    ]
+    for wk in bad_weeks:
+        for path, loc in [
+            (f"/lists/{wk}", ["path", "week"]),
+            (f"/api/week/{wk}", ["path", "week"]),
+            (f"/accounts/1?week={wk}", ["query", "week"]),
+        ]:
+            r = c.get(path)
+            assert r.status_code == 422, path
+            assert r.json()["detail"][0]["loc"] == loc and "YYYY-MM-DD" in _detail_text(r), path
+    for k in [0, -5, 1001]:
+        assert c.get(f"/lists/latest?k={k}").status_code == 422, k
+        assert c.get(f"/api/week/{latest}?k={k}").status_code == 422, k
+    assert len(c.get("/lists/latest?k=3").json()["accounts"]) == 3
+    assert "not found" in c.get("/accounts/999999999").json()["detail"]
+
+    for field, value in [("login_days_30", "lots"), ("mrr", 10**400), ("scoring_month", 10**400)]:
+        payload = _payload(api)
+        payload[field] = value
+        r = c.post("/score", json={"features": payload})
+        assert r.status_code == 422 and "invalid feature value" in _detail_text(r), field
+    r = c.post("/score", json={"features": {"plan": "pro"}})
+    assert r.status_code == 422 and "missing feature" in _detail_text(r)
+
+
+def test_score_model_failure_is_a_server_error(client, monkeypatch):
+    """A fault inside the model is ours: it must stay a 500 so alerting sees it, not a 422."""
+    from fastapi.testclient import TestClient
+
+    _, api = client
+    prod = api._state()[2]
+
+    def broken(_x):
+        raise ValueError("columns are missing: {'open_tickets'}")
+
+    monkeypatch.setattr(prod, "predict_proba", broken)
+    r = TestClient(api.app, raise_server_exceptions=False).post(
+        "/score", json={"features": _payload(api)}
+    )
+    assert r.status_code == 500
+
+
+def test_week_responses_are_canonical_and_callable_directly(client):
+    c, api = client
+    from churnlab.api import ui
+
+    latest = str(api._state()[4]["scoring_date"].max().date())
+    assert c.get(f"/lists/{latest}").json()["scoring_date"] == latest
+    # the endpoints still work as plain functions with k omitted (scripts, notebooks)
+    cap = api._state()[0].capacity
+    assert len(api.weekly_list(latest)["accounts"]) <= cap
+    assert api.latest_list()["scoring_date"] == latest
+    assert ui.week_view(latest)["summary"]["k"] == cap
+
+
+def test_tied_scores_rank_the_same_everywhere(client):
+    """/lists, /api/week and /accounts share one order: risk descending, then account id."""
+    c, api = client
+    snap = api._state()[4]
+    for week in sorted(snap["scoring_date"].unique())[-30:]:
+        cur = api.call_list_order(api._score_week(pd.Timestamp(week)))
+        tied = cur[cur["churn_probability"].duplicated(keep=False)]
+        if tied.empty:
+            continue
+        wk = str(pd.Timestamp(week).date())
+        k = int(tied.index.max()) + 1  # the list reaches the last tied account
+        a = [x["account_id"] for x in c.get(f"/lists/{wk}?k={k}").json()["accounts"]]
+        b = [x["account_id"] for x in c.get(f"/api/week/{wk}?k={k}").json()["accounts"]]
+        assert a == b == cur["account_id"].head(k).tolist()
+        for rank, acct in enumerate(a[-3:], start=k - 2):
+            assert c.get(f"/accounts/{acct}?week={wk}").json()["call_list_rank"] == rank
+        return
+    pytest.skip("no tied scores in the sample's last 30 weeks")

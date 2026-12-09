@@ -57,3 +57,19 @@ def test_memory_cache_roundtrip():
     c.set("k", {"a": 1})
     assert c.get("k") == {"a": 1}
     assert c.backend == "memory"
+
+
+def test_cache_survives_a_redis_outage():
+    """Redis errors after startup fall back to the in-process cache instead of failing requests."""
+
+    class DownRedis:
+        def get(self, *args):
+            raise ConnectionError("redis down")
+
+        setex = ping = get
+
+    c = Cache(url=None)
+    c._redis, c._redis_error = DownRedis(), ConnectionError
+    c.set("k", {"a": 1})
+    assert c.get("k") == {"a": 1}
+    assert c.status().startswith("redis unreachable")
