@@ -97,6 +97,7 @@
     const artifactHint = !e.network && (!e.status || e.status >= 500 ||
       (e.status === 404 && /run the pipeline|run `churnlab/.test(msg)));
     const title = e.network ? "Server unreachable" : e.status === 404 ? "Not found" : badInput ? "Check the address" : "Something went wrong";
+    setTitle(title, "");  // don't leave the previous page's heading above the error
     // a link to the address you are already on fires no hashchange, so skip it there
     const atLatestWeek = ["", "#", "#/", "#/week"].includes(location.hash);
     return h("div", { class: "error" },

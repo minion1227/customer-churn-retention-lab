@@ -189,7 +189,8 @@ svg { display: block; }
   .grid-2, .grid-3 { grid-template-columns: 1fr; }
 }
 @media (max-width: 860px) {
-  .shell { grid-template-columns: 1fr; }
+  /* one column: the sidebar row hugs its content; the page row takes any spare height */
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; }
   .nav { flex-direction: row; flex-wrap: wrap; }
   .sidebar-foot { display: none; }
