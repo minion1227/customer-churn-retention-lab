@@ -69,8 +69,9 @@
       </div></header>
       <main id="view" class="view" tabindex="-1" aria-live="polite"></main>
     </div>
+    <!-- inside .viz-root so it inherits the theme tokens (background, text, border) -->
+    <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
   </div>
-  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
   <script src="/static/charts.js"></script>
   <script src="/static/app.js"></script>
 </body>
