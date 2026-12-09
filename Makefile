@@ -58,6 +58,13 @@ lint:
 api:              ## serve the REST API on :8000
 	$(RUN) uvicorn churnlab.api.app:app --reload
 
+demo-data:        ## refresh the hosted demo's data bundle (demo/bundle); commit it to update the live site
+	$(RUN) churnlab export-demo
+
+site:             ## build the hosted demo (_site/) and preview it on :8090
+	$(RUN) churnlab build-site
+	$(RUN) python -m http.server -d _site 8090
+
 compose-up:       ## Postgres + Redis + MongoDB + API + Airflow
 	docker compose -f docker/docker-compose.yml up --build
 

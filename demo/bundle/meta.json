@@ -1,0 +1,663 @@
+{
+ "latest": "2026-04-20",
+ "weeks": [
+  {
+   "week": "2023-03-06",
+   "block": "train"
+  },
+  {
+   "week": "2023-03-13",
+   "block": "train"
+  },
+  {
+   "week": "2023-03-20",
+   "block": "train"
+  },
+  {
+   "week": "2023-03-27",
+   "block": "train"
+  },
+  {
+   "week": "2023-04-03",
+   "block": "train"
+  },
+  {
+   "week": "2023-04-10",
+   "block": "train"
+  },
+  {
+   "week": "2023-04-17",
+   "block": "train"
+  },
+  {
+   "week": "2023-04-24",
+   "block": "train"
+  },
+  {
+   "week": "2023-05-01",
+   "block": "train"
+  },
+  {
+   "week": "2023-05-08",
+   "block": "train"
+  },
+  {
+   "week": "2023-05-15",
+   "block": "train"
+  },
+  {
+   "week": "2023-05-22",
+   "block": "train"
+  },
+  {
+   "week": "2023-05-29",
+   "block": "train"
+  },
+  {
+   "week": "2023-06-05",
+   "block": "train"
+  },
+  {
+   "week": "2023-06-12",
+   "block": "train"
+  },
+  {
+   "week": "2023-06-19",
+   "block": "train"
+  },
+  {
+   "week": "2023-06-26",
+   "block": "train"
+  },
+  {
+   "week": "2023-07-03",
+   "block": "train"
+  },
+  {
+   "week": "2023-07-10",
+   "block": "train"
+  },
+  {
+   "week": "2023-07-17",
+   "block": "train"
+  },
+  {
+   "week": "2023-07-24",
+   "block": "train"
+  },
+  {
+   "week": "2023-07-31",
+   "block": "train"
+  },
+  {
+   "week": "2023-08-07",
+   "block": "train"
+  },
+  {
+   "week": "2023-08-14",
+   "block": "train"
+  },
+  {
+   "week": "2023-08-21",
+   "block": "train"
+  },
+  {
+   "week": "2023-08-28",
+   "block": "train"
+  },
+  {
+   "week": "2023-09-04",
+   "block": "train"
+  },
+  {
+   "week": "2023-09-11",
+   "block": "train"
+  },
+  {
+   "week": "2023-09-18",
+   "block": "train"
+  },
+  {
+   "week": "2023-09-25",
+   "block": "train"
+  },
+  {
+   "week": "2023-10-02",
+   "block": "train"
+  },
+  {
+   "week": "2023-10-09",
+   "block": "train"
+  },
+  {
+   "week": "2023-10-16",
+   "block": "train"
+  },
+  {
+   "week": "2023-10-23",
+   "block": "train"
+  },
+  {
+   "week": "2023-10-30",
+   "block": "train"
+  },
+  {
+   "week": "2023-11-06",
+   "block": "train"
+  },
+  {
+   "week": "2023-11-13",
+   "block": "train"
+  },
+  {
+   "week": "2023-11-20",
+   "block": "train"
+  },
+  {
+   "week": "2023-11-27",
+   "block": "train"
+  },
+  {
+   "week": "2023-12-04",
+   "block": "train"
+  },
+  {
+   "week": "2023-12-11",
+   "block": "train"
+  },
+  {
+   "week": "2023-12-18",
+   "block": "train"
+  },
+  {
+   "week": "2023-12-25",
+   "block": "train"
+  },
+  {
+   "week": "2024-01-01",
+   "block": "train"
+  },
+  {
+   "week": "2024-01-08",
+   "block": "train"
+  },
+  {
+   "week": "2024-01-15",
+   "block": "train"
+  },
+  {
+   "week": "2024-01-22",
+   "block": "train"
+  },
+  {
+   "week": "2024-01-29",
+   "block": "train"
+  },
+  {
+   "week": "2024-02-05",
+   "block": "train"
+  },
+  {
+   "week": "2024-02-12",
+   "block": "train"
+  },
+  {
+   "week": "2024-02-19",
+   "block": "train"
+  },
+  {
+   "week": "2024-02-26",
+   "block": "train"
+  },
+  {
+   "week": "2024-03-04",
+   "block": "train"
+  },
+  {
+   "week": "2024-03-11",
+   "block": "train"
+  },
+  {
+   "week": "2024-03-18",
+   "block": "train"
+  },
+  {
+   "week": "2024-03-25",
+   "block": "train"
+  },
+  {
+   "week": "2024-04-01",
+   "block": "train"
+  },
+  {
+   "week": "2024-04-08",
+   "block": "train"
+  },
+  {
+   "week": "2024-04-15",
+   "block": "train"
+  },
+  {
+   "week": "2024-04-22",
+   "block": "train"
+  },
+  {
+   "week": "2024-04-29",
+   "block": "train"
+  },
+  {
+   "week": "2024-05-06",
+   "block": "train"
+  },
+  {
+   "week": "2024-05-13",
+   "block": "train"
+  },
+  {
+   "week": "2024-05-20",
+   "block": "train"
+  },
+  {
+   "week": "2024-05-27",
+   "block": "train"
+  },
+  {
+   "week": "2024-06-03",
+   "block": "train"
+  },
+  {
+   "week": "2024-06-10",
+   "block": "train"
+  },
+  {
+   "week": "2024-06-17",
+   "block": "train"
+  },
+  {
+   "week": "2024-06-24",
+   "block": "train"
+  },
+  {
+   "week": "2024-07-01",
+   "block": "train"
+  },
+  {
+   "week": "2024-07-08",
+   "block": "train"
+  },
+  {
+   "week": "2024-07-15",
+   "block": "train"
+  },
+  {
+   "week": "2024-07-22",
+   "block": "train"
+  },
+  {
+   "week": "2024-07-29",
+   "block": "train"
+  },
+  {
+   "week": "2024-08-05",
+   "block": "train"
+  },
+  {
+   "week": "2024-08-12",
+   "block": "train"
+  },
+  {
+   "week": "2024-08-19",
+   "block": "train"
+  },
+  {
+   "week": "2024-08-26",
+   "block": "train"
+  },
+  {
+   "week": "2024-09-02",
+   "block": "train"
+  },
+  {
+   "week": "2024-09-09",
+   "block": "train"
+  },
+  {
+   "week": "2024-09-16",
+   "block": "train"
+  },
+  {
+   "week": "2024-09-23",
+   "block": "train"
+  },
+  {
+   "week": "2024-09-30",
+   "block": "train"
+  },
+  {
+   "week": "2024-10-07",
+   "block": "train"
+  },
+  {
+   "week": "2024-10-14",
+   "block": "train"
+  },
+  {
+   "week": "2024-10-21",
+   "block": "train"
+  },
+  {
+   "week": "2024-10-28",
+   "block": "train"
+  },
+  {
+   "week": "2024-11-04",
+   "block": "train"
+  },
+  {
+   "week": "2024-11-11",
+   "block": "train"
+  },
+  {
+   "week": "2024-11-18",
+   "block": "train"
+  },
+  {
+   "week": "2024-11-25",
+   "block": "train"
+  },
+  {
+   "week": "2024-12-02",
+   "block": "train"
+  },
+  {
+   "week": "2024-12-09",
+   "block": "train"
+  },
+  {
+   "week": "2024-12-16",
+   "block": "train"
+  },
+  {
+   "week": "2024-12-23",
+   "block": "train"
+  },
+  {
+   "week": "2024-12-30",
+   "block": "train"
+  },
+  {
+   "week": "2025-01-06",
+   "block": null
+  },
+  {
+   "week": "2025-01-13",
+   "block": null
+  },
+  {
+   "week": "2025-01-20",
+   "block": null
+  },
+  {
+   "week": "2025-01-27",
+   "block": null
+  },
+  {
+   "week": "2025-02-03",
+   "block": "val"
+  },
+  {
+   "week": "2025-02-10",
+   "block": "val"
+  },
+  {
+   "week": "2025-02-17",
+   "block": "val"
+  },
+  {
+   "week": "2025-02-24",
+   "block": "val"
+  },
+  {
+   "week": "2025-03-03",
+   "block": "val"
+  },
+  {
+   "week": "2025-03-10",
+   "block": "val"
+  },
+  {
+   "week": "2025-03-17",
+   "block": "val"
+  },
+  {
+   "week": "2025-03-24",
+   "block": "val"
+  },
+  {
+   "week": "2025-03-31",
+   "block": "val"
+  },
+  {
+   "week": "2025-04-07",
+   "block": "val"
+  },
+  {
+   "week": "2025-04-14",
+   "block": "val"
+  },
+  {
+   "week": "2025-04-21",
+   "block": "val"
+  },
+  {
+   "week": "2025-04-28",
+   "block": "val"
+  },
+  {
+   "week": "2025-05-05",
+   "block": null
+  },
+  {
+   "week": "2025-05-12",
+   "block": null
+  },
+  {
+   "week": "2025-05-19",
+   "block": null
+  },
+  {
+   "week": "2025-05-26",
+   "block": null
+  },
+  {
+   "week": "2025-06-02",
+   "block": "test"
+  },
+  {
+   "week": "2025-06-09",
+   "block": "test"
+  },
+  {
+   "week": "2025-06-16",
+   "block": "test"
+  },
+  {
+   "week": "2025-06-23",
+   "block": "test"
+  },
+  {
+   "week": "2025-06-30",
+   "block": "test"
+  },
+  {
+   "week": "2025-07-07",
+   "block": "test"
+  },
+  {
+   "week": "2025-07-14",
+   "block": "test"
+  },
+  {
+   "week": "2025-07-21",
+   "block": "test"
+  },
+  {
+   "week": "2025-07-28",
+   "block": "test"
+  },
+  {
+   "week": "2025-08-04",
+   "block": "test"
+  },
+  {
+   "week": "2025-08-11",
+   "block": "test"
+  },
+  {
+   "week": "2025-08-18",
+   "block": "test"
+  },
+  {
+   "week": "2025-08-25",
+   "block": "test"
+  },
+  {
+   "week": "2025-09-01",
+   "block": null
+  },
+  {
+   "week": "2025-09-08",
+   "block": null
+  },
+  {
+   "week": "2025-09-15",
+   "block": null
+  },
+  {
+   "week": "2025-09-22",
+   "block": null
+  },
+  {
+   "week": "2025-09-29",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-10-06",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-10-13",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-10-20",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-10-27",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-11-03",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-11-10",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-11-17",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-11-24",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-12-01",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-12-08",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-12-15",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-12-22",
+   "block": "experiment"
+  },
+  {
+   "week": "2025-12-29",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-01-05",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-01-12",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-01-19",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-01-26",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-02-02",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-02-09",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-02-16",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-02-23",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-03-02",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-03-09",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-03-16",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-03-23",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-03-30",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-04-06",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-04-13",
+   "block": "experiment"
+  },
+  {
+   "week": "2026-04-20",
+   "block": "experiment"
+  }
+ ],
+ "k": 100,
+ "data": "synthetic"
+}

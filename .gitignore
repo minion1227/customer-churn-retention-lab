@@ -25,3 +25,6 @@ chroma/
 .env
 mlruns/
 *.log
+
+# Hosted demo build output (GitHub Actions builds it from demo/bundle)
+_site/

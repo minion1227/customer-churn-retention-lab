@@ -119,6 +119,39 @@ def rag_eval(config: str = None):
     run_rag_eval(load_config(config))
 
 
+@app.command("export-demo")
+def export_demo(
+    config: str = None,
+    out: str = typer.Option(None, help="output folder (default: demo/bundle)"),
+):
+    """Write the data bundle the hosted demo is built from (commit it to update the live site)."""
+    from pathlib import Path
+
+    from churnlab.api.demo_bundle import DEFAULT_OUT, export
+
+    m = export(Path(out) if out else DEFAULT_OUT, config)
+    typer.echo(
+        f"{m['weeks']} weeks, {m['accounts']} accounts, {m['bytes'] / 1e6:.1f} MB -> {m['out']}"
+    )
+
+
+@app.command("build-site")
+def build_site(
+    out: str = typer.Option(None, help="output folder (default: _site)"),
+    bundle: str = typer.Option(None, help="data bundle (default: demo/bundle)"),
+):
+    """Build the hosted demo: the dashboard as a static site (GitHub Pages runs this on each push)."""
+    from pathlib import Path
+
+    from churnlab.api.static_site import BUNDLE, DEFAULT_SITE, build
+
+    m = build(Path(out) if out else DEFAULT_SITE, Path(bundle) if bundle else BUNDLE)
+    typer.echo(
+        f"{m['weeks']} weeks, {m['accounts']} accounts, {m['files']} files, "
+        f"{m['bytes'] / 1e6:.1f} MB -> {m['out']}"
+    )
+
+
 @app.command("all")
 def run_all(config: str = None, n_sims: int = 300):
     """Reproduce everything: data -> snapshots -> models -> reports -> experiment -> monitoring."""

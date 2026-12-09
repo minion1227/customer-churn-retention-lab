@@ -26,8 +26,9 @@ jobs:
           uv run churnlab snapshots --config configs/sample.yaml
           uv run churnlab train --config configs/sample.yaml --families logistic_regression,xgboost
           uv run churnlab experiment --config configs/sample.yaml --n-sims 20
-      - name: API contract tests on the freshly trained sample artifacts
-        run: uv run pytest tests/test_api.py
+          uv run churnlab monitor --config configs/sample.yaml
+      - name: API contract, demo-bundle and static-site tests on the freshly trained sample artifacts
+        run: uv run pytest tests/test_api.py tests/test_demo_bundle.py
 
   r-crosscheck:
     runs-on: ubuntu-latest

@@ -1,0 +1,424 @@
+{
+ "design": {
+  "expected_treated_per_week": 99.0,
+  "baseline_churn": 0.13858695652173914,
+  "mde_reduction": 0.03,
+  "break_even_reduction": 0.025,
+  "mde_vs_break_even": "MDE above break-even: a detectable effect would also be profitable",
+  "alpha": 0.05,
+  "power": 0.8,
+  "cohens_h": 0.09131142882460186,
+  "n_treatment": 1883,
+  "n_control": 1883,
+  "enrollment_weeks": 19.02020202020202,
+  "weeks_to_readout": 23.305916305916305,
+  "planned_enrollment_weeks": 30,
+  "planned_n_per_arm": 2970,
+  "n_treatment_if_mde_were_per_reached_account": 4628
+ },
+ "risk_threshold": 0.1,
+ "dry_run": [
+  {
+   "threshold": 0.03,
+   "first_week_cohort": 200,
+   "new_per_week": 200.0,
+   "min_per_week": 200,
+   "control_churn": 0.13923076923076924
+  },
+  {
+   "threshold": 0.04,
+   "first_week_cohort": 200,
+   "new_per_week": 200.0,
+   "min_per_week": 200,
+   "control_churn": 0.13923076923076924
+  },
+  {
+   "threshold": 0.05,
+   "first_week_cohort": 200,
+   "new_per_week": 200.0,
+   "min_per_week": 200,
+   "control_churn": 0.13923076923076924
+  },
+  {
+   "threshold": 0.06,
+   "first_week_cohort": 200,
+   "new_per_week": 200.0,
+   "min_per_week": 200,
+   "control_churn": 0.13923076923076924
+  },
+  {
+   "threshold": 0.08,
+   "first_week_cohort": 200,
+   "new_per_week": 200.0,
+   "min_per_week": 200,
+   "control_churn": 0.13923076923076924
+  },
+  {
+   "threshold": 0.1,
+   "first_week_cohort": 200,
+   "new_per_week": 198.0,
+   "min_per_week": 182,
+   "control_churn": 0.13858695652173914
+  },
+  {
+   "threshold": 0.12,
+   "first_week_cohort": 157,
+   "new_per_week": 144.5,
+   "min_per_week": 119,
+   "control_churn": 0.15758857747223692
+  },
+  {
+   "threshold": 0.15,
+   "first_week_cohort": 60,
+   "new_per_week": 68.58333333333333,
+   "min_per_week": 50,
+   "control_churn": 0.19026047565118911
+  },
+  {
+   "threshold": 0.2,
+   "first_week_cohort": 20,
+   "new_per_week": 21.0,
+   "min_per_week": 12,
+   "control_churn": 0.23897058823529413
+  }
+ ],
+ "srm": {
+  "n_treatment": 2094,
+  "n_control": 2080,
+  "chi2": 0.04695735505510302,
+  "p_value": 0.8284449082682942,
+  "srm_detected": false
+ },
+ "itt": {
+  "n_t": 2094,
+  "x_t": 274,
+  "n_c": 2080,
+  "x_c": 306,
+  "churn_treatment": 0.1308500477554919,
+  "churn_control": 0.14711538461538462,
+  "reduction": 0.01626533685989273,
+  "ci_low": -0.004735658090759334,
+  "ci_high": 0.037279380109558946,
+  "z": 1.5189946960813427,
+  "p_value": 0.12876383103905722,
+  "relative_reduction": 0.11056176689077413
+ },
+ "adjusted": {
+  "reduction": 0.014540116442241744,
+  "se": 0.010523757315007572,
+  "ci_low": -0.006086447895173095,
+  "ci_high": 0.03516668077965658,
+  "p_value": 0.16708015264265863,
+  "se_unadjusted": 0.010709331082655751,
+  "variance_reduction": 0.034356195289904634
+ },
+ "cace": {
+  "reach_rate": 0.6552053486150907,
+  "cace_reduction": 0.024824792554384387,
+  "cace_ci_low": -0.007227746386333853,
+  "cace_ci_high": 0.056897246318816645
+ },
+ "economics": {
+  "cost_per_contact": 15.0,
+  "value_per_save": 600.0,
+  "saves_per_100_contacts": 1.6265336859892732,
+  "cost_per_save": 922.2065383095253,
+  "cost_per_save_ci": [
+   401.8649968629669,
+   null
+  ],
+  "net_value_per_contact": -5.24079788406436,
+  "net_value_ci": [
+   -17.8413948544556,
+   7.367628065735367
+  ],
+  "net_value_per_100_contacts": -524.079788406436,
+  "break_even_reduction": 0.025
+ },
+ "p_reduction_gt_break_even": 0.20752,
+ "p_reduction_gt_0": 0.935915,
+ "decision": {
+  "net_value_ci_low": -17.8413948544556,
+  "net_value_ci_high": 7.367628065735367,
+  "verdict": "ITERATE / PAUSE: point estimate is not profitable; redesign the intervention."
+ },
+ "true_effect_simulated": 0.02747908481073311,
+ "monte_carlo": {
+  "n_sims": 300,
+  "true_effect_mean": 0.02747908481073311,
+  "unadj": {
+   "bias": -0.0007487778286352953,
+   "rmse": 0.01152827980205577,
+   "mae": 0.009296287337905888,
+   "ci_coverage": 0.9433333333333334,
+   "power": 0.67
+  },
+  "adj": {
+   "bias": -0.0008843479440539163,
+   "rmse": 0.011085298314893256,
+   "mae": 0.008833289726264832,
+   "ci_coverage": 0.9366666666666666,
+   "power": 0.7
+  }
+ },
+ "peeking": {
+  "n_sims": 1000,
+  "n_looks": 27,
+  "false_positive_rate_final_look_only": 0.069,
+  "false_positive_rate_any_weekly_look": 0.232,
+  "mc_se_at_alpha": 0.006892024376045111
+ },
+ "calibration_brier": 0.018914672669914936,
+ "enrollment": [
+  {
+   "week": "2025-09-29",
+   "treatment": 100,
+   "control": 100
+  },
+  {
+   "week": "2025-10-06",
+   "treatment": 100,
+   "control": 100
+  },
+  {
+   "week": "2025-10-13",
+   "treatment": 100,
+   "control": 100
+  },
+  {
+   "week": "2025-10-20",
+   "treatment": 71,
+   "control": 71
+  },
+  {
+   "week": "2025-10-27",
+   "treatment": 75,
+   "control": 75
+  },
+  {
+   "week": "2025-11-03",
+   "treatment": 76,
+   "control": 75
+  },
+  {
+   "week": "2025-11-10",
+   "treatment": 63,
+   "control": 62
+  },
+  {
+   "week": "2025-11-17",
+   "treatment": 82,
+   "control": 82
+  },
+  {
+   "week": "2025-11-24",
+   "treatment": 77,
+   "control": 76
+  },
+  {
+   "week": "2025-12-01",
+   "treatment": 67,
+   "control": 66
+  },
+  {
+   "week": "2025-12-08",
+   "treatment": 61,
+   "control": 60
+  },
+  {
+   "week": "2025-12-15",
+   "treatment": 74,
+   "control": 73
+  },
+  {
+   "week": "2025-12-22",
+   "treatment": 69,
+   "control": 68
+  },
+  {
+   "week": "2025-12-29",
+   "treatment": 100,
+   "control": 100
+  },
+  {
+   "week": "2026-01-05",
+   "treatment": 100,
+   "control": 100
+  },
+  {
+   "week": "2026-01-12",
+   "treatment": 66,
+   "control": 66
+  },
+  {
+   "week": "2026-01-19",
+   "treatment": 81,
+   "control": 81
+  },
+  {
+   "week": "2026-01-26",
+   "treatment": 64,
+   "control": 64
+  },
+  {
+   "week": "2026-02-02",
+   "treatment": 51,
+   "control": 50
+  },
+  {
+   "week": "2026-02-09",
+   "treatment": 52,
+   "control": 52
+  },
+  {
+   "week": "2026-02-16",
+   "treatment": 57,
+   "control": 56
+  },
+  {
+   "week": "2026-02-23",
+   "treatment": 57,
+   "control": 56
+  },
+  {
+   "week": "2026-03-02",
+   "treatment": 52,
+   "control": 52
+  },
+  {
+   "week": "2026-03-09",
+   "treatment": 48,
+   "control": 47
+  },
+  {
+   "week": "2026-03-16",
+   "treatment": 59,
+   "control": 59
+  },
+  {
+   "week": "2026-03-23",
+   "treatment": 43,
+   "control": 42
+  },
+  {
+   "week": "2026-03-30",
+   "treatment": 55,
+   "control": 55
+  },
+  {
+   "week": "2026-04-06",
+   "treatment": 63,
+   "control": 63
+  },
+  {
+   "week": "2026-04-13",
+   "treatment": 64,
+   "control": 63
+  },
+  {
+   "week": "2026-04-20",
+   "treatment": 67,
+   "control": 66
+  }
+ ],
+ "hte": {
+  "risk_tier": [
+   {
+    "segment": "highest risk third",
+    "n": 1391,
+    "churn_control": 0.21377331420373027,
+    "churn_treatment": 0.18011527377521613,
+    "reduction": 0.03365804042851414,
+    "ci_low": -0.008181223766344219,
+    "ci_high": 0.07537190048687728
+   },
+   {
+    "segment": "lower risk third",
+    "n": 1392,
+    "churn_control": 0.09502923976608187,
+    "churn_treatment": 0.09322033898305085,
+    "reduction": 0.0018089007830310172,
+    "ci_low": -0.02902822994173127,
+    "ci_high": 0.03282044869097466
+   },
+   {
+    "segment": "middle third",
+    "n": 1391,
+    "churn_control": 0.13161659513590845,
+    "churn_treatment": 0.1199421965317919,
+    "reduction": 0.011674398604116551,
+    "ci_low": -0.023326122288202834,
+    "ci_high": 0.04665471364454826
+   }
+  ],
+  "plan": [
+   {
+    "segment": "basic",
+    "n": 2660,
+    "churn_control": 0.14383043149129449,
+    "churn_treatment": 0.11725168035847648,
+    "reduction": 0.026578751132818004,
+    "ci_low": 0.0009593273771364152,
+    "ci_high": 0.05225002806393397
+   },
+   {
+    "segment": "business",
+    "n": 333,
+    "churn_control": 0.16455696202531644,
+    "churn_treatment": 0.14285714285714285,
+    "reduction": 0.021699819168173595,
+    "ci_low": -0.05585648182782721,
+    "ci_high": 0.10082416948397839
+   },
+   {
+    "segment": "pro",
+    "n": 1181,
+    "churn_control": 0.1497504159733777,
+    "churn_treatment": 0.15862068965517243,
+    "reduction": -0.008870273681794716,
+    "ci_low": -0.05026315383885127,
+    "ci_high": 0.03236286343530149
+   }
+  ],
+  "has_open_ticket": [
+   {
+    "segment": "no open ticket",
+    "n": 3912,
+    "churn_control": 0.14654282765737875,
+    "churn_treatment": 0.13069908814589665,
+    "reduction": 0.015843739511482102,
+    "ci_low": -0.005822173369639905,
+    "ci_high": 0.03754118316799733
+   },
+   {
+    "segment": "open ticket",
+    "n": 262,
+    "churn_control": 0.15492957746478872,
+    "churn_treatment": 0.13333333333333333,
+    "reduction": 0.02159624413145539,
+    "ci_low": -0.0665116547168378,
+    "ci_high": 0.10615959030099269
+   }
+  ],
+  "payment_issue": [
+   {
+    "segment": "no payment failure",
+    "n": 4029,
+    "churn_control": 0.14478282576135795,
+    "churn_treatment": 0.12931885488647582,
+    "reduction": 0.015463970874882133,
+    "ci_low": -0.005785925462471329,
+    "ci_high": 0.03673514047193255
+   },
+   {
+    "segment": "recent payment failure",
+    "n": 145,
+    "churn_control": 0.2077922077922078,
+    "churn_treatment": 0.17647058823529413,
+    "reduction": 0.03132161955691368,
+    "ci_low": -0.09982440747641202,
+    "ci_high": 0.15763596528132967
+   }
+  ]
+ }
+}

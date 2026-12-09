@@ -7,6 +7,9 @@ snapshots, a capacity-aware model comparison with leakage audits, a pre-register
 experiment with cost per cancellation prevented, and the serving, orchestration and monitoring pieces
 needed to run it weekly.
 
+> **Live demo:** [minion1227.github.io/customer-churn-retention-lab](https://minion1227.github.io/customer-churn-retention-lab/),
+> the dashboard below as a static site ([how it works](#hosted-demo-github-pages)).
+
 > **Data notice.** All results come from a clearly labeled **synthetic** world
 > ([`src/churnlab/data/synthetic.py`](src/churnlab/data/synthetic.py)): 52k accounts over 3.4 years,
 > 19M rows, with seasonality, a price increase, failed-payment retries, annual renewals and hidden churn
@@ -117,6 +120,26 @@ flowchart LR
 | **Decide on net value per contact, not p-value** | Break-even is 2.5 pp at $15/contact and $600/save: an effect can be "significant" and still lose money, or real (2.7 pp here) and still unproven |
 | **Calibrate for the top of the list** | Platt scaling on probabilities halved the 90th-99.5th percentile and overstated the top 0.1%; the calibrator is now chosen by a pre-set rule on call-list expected counts, and monitored weekly |
 
+## Hosted demo (GitHub Pages)
+
+The same dashboard runs as a static site on GitHub Pages: **https://minion1227.github.io/customer-churn-retention-lab/**.
+Its HTML, CSS and JavaScript are the files in [`src/churnlab/api/static/`](src/churnlab/api/static/), unchanged.
+One extra script, [`static-api.js`](src/churnlab/api/site/static-api.js), loads first and answers the
+dashboard's `/api/*` requests from JSON files, with the same response shapes and errors as the FastAPI
+routes. So the hosted page needs no server and no model.
+
+```bash
+uv run churnlab export-demo   # refresh demo/bundle (7 MB, committed) from the full-run artifacts
+uv run churnlab build-site    # bundle + dashboard -> _site/  (make site also previews it on :8090)
+```
+
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) builds and publishes the site on every
+push to `main`. Code and style changes go live on push. Numbers change only when the bundle is
+re-exported and committed. [`tests/test_demo_bundle.py`](tests/test_demo_bundle.py) checks the bundle
+and the site's data against the API. The demo covers the 7,898 accounts that were on at least one
+weekly call list, with model reasons for the weeks they were listed. The full API (run locally) covers
+every account and week.
+
 ## Repository map
 
 ```
@@ -130,6 +153,7 @@ src/churnlab/
   monitoring/drift.py      PSI drift + realized precision@100 once labels close
   llm/                     ticket-text topics · call briefs with faithfulness checks · playbook RAG + eval
   api/                     FastAPI service with Redis cache · dashboard (static/) and its /api/* data routes
+                           · demo_bundle.py + static_site.py + site/ build the hosted demo
   db/postgres.py           warehouse/list loader for PostgreSQL
 notebooks/                 01 data & snapshots · 02 model evaluation · 03 retention experiment (executed)
 reports/                   evaluation_report.md · experiment_report.md · figures · weekly lists · metrics JSON
@@ -138,7 +162,8 @@ airflow/ docker/ k8s/      weekly DAG · compose stack · API deployment + scori
 spark/                     PySpark job that pre-aggregates KKBox's 30 GB listening logs
 R/                         independent R cross-check of the experiment analysis
 dashboards/                Tableau / Power BI extracts and layout
-tests/                     47 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
+demo/bundle/               data bundle the hosted demo (GitHub Pages) is built from
+tests/                     53 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
 ```
 
 ## Quickstart
@@ -146,7 +171,7 @@ tests/                     47 tests: SQL on hand-built worlds, leakage guards, m
 ```bash
 uv sync --all-extras          # Python 3.12, pinned by uv.lock
 make all                      # generate → snapshots → train → evaluate → score → experiment → monitor → dashboards → llm
-make test                     # 47 tests
+make test                     # 53 tests
 make notebooks                # execute the three notebooks
 ```
 
