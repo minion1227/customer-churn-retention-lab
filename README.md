@@ -73,17 +73,24 @@ declares a false win 23% of the time, against 6.9% (±1.4 pp simulation error) f
 
 ## The dashboard
 
-`make api` (or `uv run uvicorn churnlab.api.app:app`) and open **http://127.0.0.1:8000**. The retention team's view
+**Try it live: [minion1227.github.io/customer-churn-retention-lab](https://minion1227.github.io/customer-churn-retention-lab/)**
+(read-only, nothing to install). The screenshots below are from that site.
+
+Locally, run `make api` (or `uv run uvicorn churnlab.api.app:app`) and open **http://127.0.0.1:8000**. The retention team's view
 of the same artifacts: this Monday's call list with reason codes and closed-week outcomes, a per-account
 risk history, the model comparison, the experiment readout and weekly monitoring. Light and dark themes,
 keyboard-navigable charts, and a table view behind every chart. It is plain HTML/CSS/JS served by FastAPI, with no
 build step and no CDN, so it works offline.
 
-![Call list](docs/images/dashboard_call_list.png)
+[![This week's call list](docs/images/dashboard_call_list.png)](https://minion1227.github.io/customer-churn-retention-lab/#/week)
 
-| Model performance | Experiment readout (dark theme) |
+| Account history (dark theme) | Monitoring |
 |---|---|
-| ![Models](docs/images/dashboard_models.png) | ![Experiment](docs/images/dashboard_experiment_dark.png) |
+| [![Account history](docs/images/dashboard_account_dark.png)](https://minion1227.github.io/customer-churn-retention-lab/#/account/18795) | [![Monitoring](docs/images/dashboard_monitoring.png)](https://minion1227.github.io/customer-churn-retention-lab/#/monitoring) |
+| **Model performance** | **Experiment readout (dark theme)** |
+| [![Model performance](docs/images/dashboard_models.png)](https://minion1227.github.io/customer-churn-retention-lab/#/models) | [![Experiment readout](docs/images/dashboard_experiment_dark.png)](https://minion1227.github.io/customer-churn-retention-lab/#/experiment) |
+
+Each screenshot links to that page of the live demo.
 
 ## How it works
 
