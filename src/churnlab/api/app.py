@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -226,10 +226,30 @@ def model_metrics():
 from churnlab.api.ui import router as ui_router  # noqa: E402
 
 STATIC_DIR = Path(__file__).parent / "static"
+ASSETS = ("app.css", "charts.js", "app.js")
 app.include_router(ui_router)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
+@app.middleware("http")
+async def revalidate_static(request, call_next):
+    """Browsers may reuse a cached asset without asking; make them check (a cheap 304)."""
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+def dashboard_html() -> str:
+    """index.html with each asset URL tagged by the file's last change, so a new stylesheet or
+    script is a new URL: the page can never pair fresh HTML with a stale cached asset."""
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    for name in ASSETS:
+        version = (STATIC_DIR / name).stat().st_mtime_ns
+        html = html.replace(f'/static/{name}"', f'/static/{name}?v={version}"')
+    return html
+
+
 @app.get("/", include_in_schema=False)
 def dashboard():
-    return FileResponse(STATIC_DIR / "index.html")
+    return HTMLResponse(dashboard_html(), headers={"Cache-Control": "no-cache"})

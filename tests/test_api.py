@@ -76,8 +76,12 @@ def test_dashboard_page_and_assets_are_served(client):
     c, _ = client
     page = c.get("/")
     assert page.status_code == 200 and "Retention Lab" in page.text
+    assert page.headers["cache-control"] == "no-cache"
     for asset in ["/static/app.js", "/static/charts.js", "/static/app.css"]:
-        assert c.get(asset).status_code == 200, asset
+        # versioned in the page, so an updated file is never served from a stale cache
+        assert f"{asset}?v=" in page.text, asset
+        r = c.get(asset)
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache", asset
 
 
 def test_dashboard_data_endpoints_are_json_safe(client):

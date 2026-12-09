@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Churn &amp; Retention Lab</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23257de0'/%3E%3Cpath d='M8 21l6-6 4 4 6-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <!-- Inter when online; the system font stack takes over offline -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="/static/app.css">
   <script>
     // apply a saved theme before first paint (no flash)
@@ -16,13 +20,15 @@
     <aside class="sidebar">
       <a class="brand" href="#/week">
         <span class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32"><rect width="32" height="32" rx="8"/><path d="M8 21l6-6 4 4 6-8"/></svg>
+          <svg viewBox="0 0 32 32"><defs><linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b97ee"/><stop offset="1" stop-color="#1f62c4"/></linearGradient></defs><rect width="32" height="32" rx="9"/><path d="M8 21l6-6 4 4 6-8"/></svg>
         </span>
         <span class="brand-text">
           <strong>Retention Lab</strong>
           <small>Churn risk &amp; outreach</small>
         </span>
       </a>
+      <div>
+      <p class="nav-label">Views</p>
       <nav class="nav" aria-label="Sections">
         <a href="#/week" data-route="week"><span class="nav-ico" aria-hidden="true">
           <svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h8"/></svg></span>This week's list</a>
@@ -35,6 +41,7 @@
         <a href="#/monitoring" data-route="monitoring"><span class="nav-ico" aria-hidden="true">
           <svg viewBox="0 0 20 20"><path d="M2 10h4l2-5 4 10 2-5h4"/></svg></span>Monitoring</a>
       </nav>
+      </div>
       <div class="sidebar-foot">
         <a href="/docs" target="_blank" rel="noopener">API reference ↗</a>
         <p>All data is <strong>synthetic</strong>. Experiment outcomes are simulated.</p>
@@ -42,7 +49,7 @@
     </aside>
 
     <div class="main">
-      <header class="topbar">
+      <header class="topbar"><div class="topbar-inner">
         <div class="topbar-title">
           <h1 id="page-title">Retention Lab</h1>
           <p id="page-sub" class="muted"></p>
@@ -59,7 +66,7 @@
             <svg class="ico-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z"/></svg>
           </button>
         </div>
-      </header>
+      </div></header>
       <main id="view" class="view" tabindex="-1" aria-live="polite"></main>
     </div>
   </div>

@@ -60,9 +60,37 @@
       extra || null,
       note ? h("div", { class: "note", text: note }) : null);
   }
+  // Decorative line icons for figure tiles, picked from the tile's label (static markup only).
+  const ICONS = {
+    users: '<circle cx="8" cy="7" r="3"/><path d="M2.5 17c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5"/><path d="M13.5 4.2a3 3 0 0 1 0 5.6M15.5 12.8c1.2.6 2 1.9 2.4 4.2"/>',
+    card: '<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M2.5 8.5h15M6 12.5h3"/>',
+    gauge: '<path d="M3 14a7 7 0 1 1 14 0"/><path d="M10 14l3.5-4"/><circle cx="10" cy="14" r="1.2"/>',
+    target: '<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><circle cx="10" cy="10" r=".8"/>',
+    flask: '<path d="M8 3v5l-4.5 8h13L12 8V3M7 3h6"/><path d="M5.5 12.5h9"/>',
+    coin: '<circle cx="10" cy="10" r="7"/><path d="M12.3 7.6c-.5-.8-1.3-1.1-2.3-1.1-1.3 0-2.3.7-2.3 1.7 0 2.4 4.8 1.2 4.8 3.7 0 1-1 1.7-2.5 1.7-1.1 0-2-.4-2.5-1.2M10 5v1.5M10 13.5V15"/>',
+    calendar: '<rect x="3" y="4.5" width="14" height="12" rx="2"/><path d="M3 8.5h14M7 2.5v3M13 2.5v3"/>',
+    wave: '<path d="M2 10h3l2-5 4 10 2-5h5"/>',
+    scale: '<path d="M10 3v14M5 17h10M4 7h12M4 7l-2 5a2.5 2.5 0 0 0 4 0zM16 7l-2 5a2.5 2.5 0 0 0 4 0z"/>',
+    split: '<path d="M10 3v5M10 8l-5 5v4M10 8l5 5v4"/>',
+    spark: '<path d="M3 15l4-5 3 3 7-8"/>',
+  };
+  function iconFor(label) {
+    const l = label.toLowerCase();
+    const pick = [
+      [/billing|dunning|payment/, "card"], [/cutoff|risk|position/, "gauge"], [/experiment|arm|assign|random/, "split"],
+      [/value|\$|cost|net|break/, "coin"], [/churner|hits|precision|reached|found/, "target"], [/drift|psi|stab/, "wave"],
+      [/calibrat|honest/, "scale"], [/week|monday|days/, "calendar"], [/account|scored|enrol|treated/, "users"],
+    ].find(([re]) => re.test(l));
+    return pick ? pick[1] : "spark";
+  }
+  function icon(name) {
+    const el = h("span", { class: "tile-ico", "aria-hidden": "true" });
+    el.innerHTML = `<svg viewBox="0 0 20 20">${ICONS[name] || ICONS.spark}</svg>`;
+    return el;
+  }
   function tile(label, value, unit, sub) {
     return h("section", { class: "card tile" },
-      h("div", { class: "label", text: label }),
+      h("div", { class: "tile-top" }, h("div", { class: "label", text: label }), icon(iconFor(label))),
       h("div", { class: "value" }, value, unit ? h("small", { text: unit }) : null),
       sub ? (typeof sub === "string" ? h("div", { class: "sub", text: sub }) : h("div", { class: "sub" }, sub)) : null);
   }
@@ -199,30 +227,39 @@
 
     const search = h("input", { type: "search", placeholder: "Account id or reason…", "aria-label": "Filter the list" });
     const count = h("span", { class: "count" });
-    const filters = h("div", { class: "filters" },
+    const filters = h("div", { class: "filters toolbar" },
       h("label", { class: "field" }, "Scoring Monday", select),
       h("label", { class: "field" }, "Find in list", search),
       h("span", { class: "spacer" }), count);
 
     const closed = s.labels_closed;
     const heroNote = closed
-      ? `Sum of calibrated probabilities · ${s.actual_churners_in_list} actually churned · a random ${s.k} ≈ ${num(randomExpected, 1)}`
-      : `Sum of calibrated probabilities · a random ${s.k} accounts ≈ ${num(randomExpected, 1)}`;
+      ? `Sum of calibrated probabilities. Labels have closed: ${s.actual_churners_in_list} of these ${s.k} actually churned.`
+      : "Sum of calibrated probabilities. Labels close 30 days after the Monday.";
+    const top = Math.max(s.expected_churners_in_list, randomExpected, closed ? s.actual_churners_in_list : 0) || 1;
+    const bar = (label, v, cls) => h("div", { class: "compare-row" },
+      h("span", { text: label }),
+      h("div", { class: "compare-track" }, h("div", { class: `compare-fill${cls ? " " + cls : ""}`, style: { width: `${(v / top) * 100}%` } })),
+      h("span", { class: "compare-val", text: num(v, 1) }));
+    const compare = h("div", { class: "compare", role: "img",
+      "aria-label": `Expected churners: this list ${num(s.expected_churners_in_list, 1)}, a random list ${num(randomExpected, 1)}` },
+      bar("This list", s.expected_churners_in_list), bar(`Random ${s.k}`, randomExpected, "muted"));
     const tiles = h("div", { class: "grid grid-hero" },
-      hero(`Expected churners among this week's ${s.k} calls`, num(s.expected_churners_in_list, 1), `of ${s.k}`, heroNote),
+      hero(`Expected churners among this week's ${s.k} calls`, num(s.expected_churners_in_list, 1), `of ${s.k}`, heroNote, compare),
       tile("Accounts scored", num(s.accounts_scored), null, "Active, no pending cancellation"),
       tile("Routed to billing", num(s.routed_to_billing), null, "Renewal charge failing → dunning workflow, not a call"),
       tile("List cutoff", pct(s.list_cutoff), "risk", `The ${s.k}th account's 30-day churn probability`));
 
     const cols = [
-      { key: "rank", label: "#", cls: "rank", sort: true },
-      { key: "account_id", label: "Account", cls: "acct", sort: true },
+      { key: "rank", label: "#", cls: "rank", sort: true, render: (a) => h("span", { class: `rank-badge${a.rank <= 3 ? " top" : ""}`, text: String(a.rank) }) },
+      // plan rides under the id, leaving the reasons column room to stay on one or two lines
+      { key: "account_id", label: "Account", cls: "acct", sort: true, render: (a) => h("div", { class: "acct-cell" },
+        h("span", { text: String(a.account_id) }), h("span", { class: "pill-plan", text: `${a.plan} · ${a.billing_cycle}` })) },
       { key: "churn_probability", label: "30-day risk", sort: true, sortDir: -1, render: (a) => meter(a.churn_probability) },
-      { key: "reasons", label: "Why now (model reasons)", render: (a) => reasonChips(a.reasons) },
-      { key: "plan", label: "Plan", sort: true, cls: "nowrap", render: (a) => h("span", { class: "pill-plan", text: `${a.plan} · ${a.billing_cycle}` }) },
+      { key: "reasons", label: "Why now (model reasons)", cls: "reasons", render: (a) => reasonChips(a.reasons) },
       { key: "mrr", label: "MRR", num: true, sort: true, sortDir: -1, render: (a) => money(a.mrr) },
       { key: "days_until_renewal", label: "Renewal", num: true, sort: true, render: (a) => renewalText(a.days_until_renewal) },
-      { key: "login_days_30", label: "Login days (30d)", num: true, sort: true, render: (a) => num(a.login_days_30) },
+      { key: "login_days_30", label: "Logins (30d)", num: true, sort: true, render: (a) => num(a.login_days_30) },
     ];
     if (closed) {
       cols.push({
@@ -675,6 +712,9 @@
       const node = await routes[r.name](r);
       if (mine !== token) return;
       view.replaceChildren(node);
+      view.classList.remove("enter");
+      void view.offsetWidth;  // restart the fade-in for each new page
+      view.classList.add("enter");
     } catch (e) {
       if (mine !== token) return;
       view.replaceChildren(errorView(e));
