@@ -213,6 +213,8 @@ def build(out: Path = DEFAULT_SITE, bundle: Path = BUNDLE) -> dict:
 
     for name in ["app.css", "charts.js", "app.js"]:
         shutil.copy2(STATIC / name, out / name)
+    if (STATIC / "img").is_dir():  # photos; app.css refers to them as img/<name>, next to itself
+        shutil.copytree(STATIC / "img", out / "img")
     shutil.copy2(SHIM, out / "static-api.js")
     (out / "index.html").write_text(page_html(), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")  # serve files as-is, no Jekyll pass

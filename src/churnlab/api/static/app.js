@@ -246,7 +246,10 @@
     const next = iconBtn("car-next", "Next highlight", ICON_NEXT);
     const pause = iconBtn("car-pause", "", "");
     const fill = h("span", { class: "car-progress-fill" });
+    const photos = h("div", { class: "car-photos", "aria-hidden": "true" });
     const root = h("section", { class: "card carousel", "aria-roledescription": "carousel", "aria-label": label },
+      photos,
+      h("div", { class: "car-shade", "aria-hidden": "true" }),
       h("div", { class: "car-aurora", "aria-hidden": "true" }, h("i"), h("i"), h("i")),
       track,
       h("div", { class: "car-foot" }, dots, h("div", { class: "car-ctrls" }, counter, prev, pause, next)),
@@ -257,6 +260,7 @@
       slides.forEach((s, i) => {
         const on = i === idx;
         s.el.classList.toggle("active", on);
+        s.photo.classList.toggle("active", on);
         s.el.setAttribute("aria-label", `${i + 1} of ${slides.length}`);
         s.el.inert = !on;
         s.dot.setAttribute("aria-current", on ? "true" : "false");
@@ -297,7 +301,10 @@
       const n = slides.length;
       const dot = h("button", { type: "button", class: "car-dot", "aria-label": `Show highlight ${n + 1}: ${s.tag}` });
       dot.addEventListener("click", () => go(n));
-      slides.push({ el, stat, dot });
+      // the picture for a slide is chosen in app.css by its data-photo name (url() there resolves next to the stylesheet)
+      const photo = h("div", { class: "car-photo", "data-photo": s.photo || "none" });
+      photos.appendChild(photo);
+      slides.push({ el, stat, dot, photo });
       track.appendChild(el);
       dots.appendChild(dot);
       sync();
@@ -333,7 +340,7 @@
     const car = carousel("Lab highlights");
     const topAcct = data.accounts[0];
     car.add({
-      tag: "This week", kicker: `Scoring Monday ${fmtLongDate(week)}`,
+      tag: "This week", kicker: `Scoring Monday ${fmtLongDate(week)}`, photo: "week",
       stat: `${(s.expected_churners_in_list / randomExpected).toFixed(1)}×`, unit: "vs a random list",
       text: `${num(s.expected_churners_in_list, 1)} expected churners in this week's ${s.k} calls, against ${num(randomExpected, 1)} on a random list of the same size.`,
       href: topAcct ? `#/account/${topAcct.account_id}?w=${week}` : null,
@@ -348,14 +355,14 @@
         const nWeeks = d.weekly.length / d.models.length;
         if (ops.xgboost && ops.usage_drop_rule) {
           car.add({
-            tag: "Model performance", kicker: `${nWeeks} held-out test weeks`,
+            tag: "Model performance", kicker: `${nWeeks} held-out test weeks`, photo: "models",
             stat: `${(ops.xgboost.voluntary_per_k / ops.usage_drop_rule.voluntary_per_k).toFixed(1)}×`, unit: "vs the current rule",
             text: `XGBoost reaches ${num(ops.xgboost.voluntary_per_k, 1)} saveable churners per ${k} calls; the usage-drop rule the team uses today reaches ${num(ops.usage_drop_rule.voluntary_per_k, 1)}.`,
             href: "#/models", cta: "See model performance",
           });
         } else if (by.xgboost && by.usage_drop_rule) {
           car.add({
-            tag: "Model performance", kicker: `${nWeeks} held-out test weeks`,
+            tag: "Model performance", kicker: `${nWeeks} held-out test weeks`, photo: "models",
             stat: `${(by.xgboost.test.hits_at_k / by.usage_drop_rule.test.hits_at_k).toFixed(1)}×`, unit: "vs the current rule",
             text: `XGBoost finds ${num(by.xgboost.test.hits_at_k, 1)} churners per ${k} calls; the usage-drop rule finds ${num(by.usage_drop_rule.test.hits_at_k, 1)}.`,
             href: "#/models", cta: "See model performance",
@@ -366,7 +373,7 @@
         const leaky = leak.find((x) => x.feature_set !== "honest features");
         if (honest && leaky) {
           car.add({
-            tag: "Leakage audit", kicker: "Checked, not assumed",
+            tag: "Leakage audit", kicker: "Checked, not assumed", photo: "leakage",
             stat: `${num(honest.test_precision_at_k, 2)} → ${num(leaky.test_precision_at_k, 2)}`, unit: `precision@${k}`,
             text: `What three realistic leaky columns would do to the headline number. Features are rebuilt point-in-time and checked against production, so the honest figure is the one reported.`,
             href: "#/models", cta: "See the audit",
@@ -377,7 +384,7 @@
         const d = e.value, econ = d.economics, itt = d.itt;
         const [word, ...why] = String(d.decision.verdict || "").split(":");
         car.add({
-          tag: "Retention experiment", kicker: "Simulated · pre-registered",
+          tag: "Retention experiment", kicker: "Simulated · pre-registered", photo: "experiment",
           stat: money(econ.net_value_per_contact, 2), unit: "net per contact",
           text: `Churn fell ${pp(itt.reduction)} (95% CI ${pp(itt.ci_low)} to ${pp(itt.ci_high)}) against a ${pp(econ.break_even_reduction)} break-even. Verdict: ${word.trim().toLowerCase()}${why.length ? ", " + why.join(":").trim() : "."}`,
           href: "#/experiment", cta: "See the readout",
@@ -390,7 +397,7 @@
         const realized = w.filter((x) => isNum(x.realized_precision_at_k));
         const meanPrec = realized.reduce((a, x) => a + x.realized_precision_at_k, 0) / (realized.length || 1);
         car.add({
-          tag: "Monitoring", kicker: `${w.length} weeks after training`,
+          tag: "Monitoring", kicker: `${w.length} weeks after training`, photo: "monitoring",
           stat: `${stable}`, unit: `of ${w.length} weeks stable`,
           text: `Score drift peaked at PSI ${num(maxPsi, 3)}, ${maxPsi < t.watch ? "under" : "past"} the ${t.watch} watch line. Realized precision@${k} averaged ${pct(meanPrec, 1)} once labels closed.`,
           href: "#/monitoring", cta: "See monitoring",

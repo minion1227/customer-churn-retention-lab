@@ -18,6 +18,7 @@ Endpoints
 from __future__ import annotations
 
 import json
+import mimetypes
 import re
 from datetime import date
 from functools import lru_cache
@@ -228,6 +229,8 @@ from churnlab.api.ui import router as ui_router  # noqa: E402
 STATIC_DIR = Path(__file__).parent / "static"
 ASSETS = ("app.css", "charts.js", "app.js")
 app.include_router(ui_router)
+# the dashboard photos are WebP, which some platforms' MIME tables (Windows among them) do not list
+mimetypes.add_type("image/webp", ".webp")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 

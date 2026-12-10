@@ -292,4 +292,18 @@ every week gets ignored.
 * Mitchell, M. et al. (2019). Model Cards for Model Reporting. *FAT\**.
 * KKBox WSDM Cup 2018 churn prediction challenge (Kaggle).
 
+## Photo credits
+
+The dashboard's photographs come from the [NASA Image and Video Library](https://images.nasa.gov), cropped and compressed in [`src/churnlab/api/static/img/`](src/churnlab/api/static/img/). NASA material is generally not subject to copyright in the United States; NASA does not endorse this project.
+
+| Where | Image | Credit |
+|---|---|---|
+| Highlights: this week | City lights of North America from the ISS ([iss070e062746](https://images.nasa.gov/details/iss070e062746)) | NASA JSC |
+| Highlights: models | "Discover" supercomputer, NASA Center for Climate Simulation ([GSFC_20171208_Archive_e002027](https://images.nasa.gov/details/GSFC_20171208_Archive_e002027)) | NASA Goddard |
+| Highlights: leakage audit | Perpetual Ocean, Gulf Stream currents ([GSFC_20171208_Archive_e001761](https://images.nasa.gov/details/GSFC_20171208_Archive_e001761)) | NASA Goddard Scientific Visualization Studio |
+| Highlights: experiment | Aurora borealis from the ISS ([iss043e059141](https://images.nasa.gov/details/iss043e059141)) | NASA JSC, Samantha Cristoforetti |
+| Highlights: monitoring | Hyperwall II data wall, NASA Ames ([ARC-2008-ACD08-0147-035](https://images.nasa.gov/details/ARC-2008-ACD08-0147-035)) | NASA Ames, Dominic Hart |
+| Page background (dark) | The Milky Way over Earth's limb ([iss060e022358](https://images.nasa.gov/details/iss060e022358)) | NASA JSC |
+| Page background (light) | Clouds around Mount Kilimanjaro from the ISS ([iss071e378517](https://images.nasa.gov/details/iss071e378517)) | NASA JSC |
+
 License: MIT. All data in this repository is synthetic.

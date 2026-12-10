@@ -107,6 +107,21 @@ def test_site_page_loads_the_shim_first_with_relative_assets(site):
         assert (out / name).exists(), name
 
 
+def test_every_image_the_stylesheet_uses_ships(site):
+    """url(img/...) in app.css resolves next to the stylesheet: in the package and in the site."""
+    import re
+
+    from churnlab.api.static_site import STATIC
+
+    out, _, _ = site
+    css = (STATIC / "app.css").read_text(encoding="utf-8")
+    images = set(re.findall(r'url\("(img/[^"]+)"\)', css))
+    assert images, "app.css names no photos"
+    for rel in sorted(images):
+        assert (STATIC / rel).is_file(), f"missing in the package: {rel}"
+        assert (out / rel).is_file(), f"missing in the static site: {rel}"
+
+
 def test_site_data_is_the_api_response(site):
     out, _, ui = site
     data = out / "data"
