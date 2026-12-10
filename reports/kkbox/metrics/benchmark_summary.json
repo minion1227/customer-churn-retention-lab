@@ -1,0 +1,328 @@
+{
+  "sample": {
+    "fraction": 0.1,
+    "salt": "kkbox-benchmark-2026-12"
+  },
+  "prevalence": [
+    {
+      "block": "train",
+      "mondays": 66,
+      "eligible_per_monday": 63161.454545454544,
+      "churners_per_monday": 3752.6666666666665,
+      "churn_rate": 0.0583104677686509,
+      "churn_rate_min": 0.032602821975382765,
+      "churn_rate_max": 0.1521704308825885
+    },
+    {
+      "block": "val",
+      "mondays": 8,
+      "eligible_per_monday": 71422.875,
+      "churners_per_monday": 2427.125,
+      "churn_rate": 0.03389217639733861,
+      "churn_rate_min": 0.027854357421400716,
+      "churn_rate_max": 0.042046117723700815
+    },
+    {
+      "block": "test",
+      "mondays": 8,
+      "eligible_per_monday": 74187.25,
+      "churners_per_monday": 2801.75,
+      "churn_rate": 0.037560902724840195,
+      "churn_rate_min": 0.02718680987065004,
+      "churn_rate_max": 0.0640620626224657
+    }
+  ],
+  "lapsed_rows_excluded": {
+    "rows": 289517,
+    "rows_ended_before_monday": 138173,
+    "churn_rate_ended_before_monday": 0.017123461168245604,
+    "rows_ending_on_monday": 151344,
+    "churn_rate_ending_on_monday": 0.18018553758325404,
+    "churn_rate_paid_through": 0.05105746079649878
+  },
+  "rule_variant": "soonest_renewal",
+  "rule_log": [
+    {
+      "variant": "usage_pct_drop",
+      "val churners per 100 (precision@100 x 100)": 4.125,
+      "val PR-AUC": 0.03606853495460992
+    },
+    {
+      "variant": "usage_pct_drop_min_prior",
+      "val churners per 100 (precision@100 x 100)": 7.75,
+      "val PR-AUC": 0.03255316810895554
+    },
+    {
+      "variant": "login_day_drop",
+      "val churners per 100 (precision@100 x 100)": 12.375,
+      "val PR-AUC": 0.03747357231214138
+    },
+    {
+      "variant": "fewest_login_days",
+      "val churners per 100 (precision@100 x 100)": 4.875,
+      "val PR-AUC": 0.05276061337345892
+    },
+    {
+      "variant": "soonest_renewal",
+      "val churners per 100 (precision@100 x 100)": 19.75,
+      "val PR-AUC": 0.0772972408210049
+    }
+  ],
+  "top_k": [
+    {
+      "model": "Rule (soonest_renewal)",
+      "val churners per 100 (selection)": 19.75,
+      "test churners per 100": 22.25,
+      "test recall@100": 0.006139670066663477,
+      "test PR-AUC": 0.08175546528201552,
+      "test ROC-AUC": 0.6662577185752812,
+      "test base rate": 0.037560902724840195
+    },
+    {
+      "model": "Logistic regression",
+      "val churners per 100 (selection)": 63.125,
+      "test churners per 100": 80.75,
+      "test recall@100": 0.03153414653379054,
+      "test PR-AUC": 0.32072356579102657,
+      "test ROC-AUC": 0.8251836637254047,
+      "test base rate": 0.037560902724840195
+    },
+    {
+      "model": "XGBoost",
+      "val churners per 100 (selection)": 85.375,
+      "test churners per 100": 89.25,
+      "test recall@100": 0.03531383054038527,
+      "test PR-AUC": 0.37240832408506763,
+      "test ROC-AUC": 0.8501418204482156,
+      "test base rate": 0.037560902724840195
+    }
+  ],
+  "paired_vs_rule": {
+    "logistic_regression": {
+      "metric": "hits_at_k",
+      "mean_diff": 58.5,
+      "ci_low": 40.25,
+      "ci_high": 72.125,
+      "weeks_a_better": 7,
+      "weeks_b_better": 0,
+      "weeks_tied": 1,
+      "sign_test_p": 0.015625,
+      "n_weeks": 8,
+      "lag1_autocorr": -0.027346835723319324,
+      "block_ci": {
+        "1": [
+          40.25,
+          72.125
+        ],
+        "2": [
+          40.375,
+          74.0
+        ],
+        "4": [
+          45.125,
+          71.875
+        ],
+        "6": [
+          46.625,
+          70.375
+        ]
+      },
+      "ci_low_conservative": 40.25,
+      "ci_high_conservative": 74.0
+    },
+    "xgboost": {
+      "metric": "hits_at_k",
+      "mean_diff": 67.0,
+      "ci_low": 46.871875,
+      "ci_high": 80.87812499999995,
+      "weeks_a_better": 8,
+      "weeks_b_better": 0,
+      "weeks_tied": 0,
+      "sign_test_p": 0.0078125,
+      "n_weeks": 8,
+      "lag1_autocorr": 0.11103481379053953,
+      "block_ci": {
+        "1": [
+          46.87187500000003,
+          80.87812499999995
+        ],
+        "2": [
+          45.5,
+          82.75
+        ],
+        "4": [
+          52.375,
+          81.625
+        ],
+        "6": [
+          54.0,
+          80.0
+        ]
+      },
+      "ci_low_conservative": 45.5,
+      "ci_high_conservative": 82.75
+    }
+  },
+  "xgb_vs_logistic": {
+    "metric": "hits_at_k",
+    "mean_diff": 8.5,
+    "ci_low": 4.75,
+    "ci_high": 12.625,
+    "weeks_a_better": 8,
+    "weeks_b_better": 0,
+    "weeks_tied": 0,
+    "sign_test_p": 0.0078125,
+    "n_weeks": 8,
+    "lag1_autocorr": 0.18677805061945424,
+    "block_ci": {
+      "1": [
+        4.75,
+        12.625
+      ],
+      "2": [
+        4.625,
+        12.75
+      ],
+      "4": [
+        5.875,
+        11.125
+      ],
+      "6": [
+        5.5,
+        11.5
+      ]
+    },
+    "ci_low_conservative": 4.625,
+    "ci_high_conservative": 12.75
+  },
+  "selected_on_validation": "xgboost",
+  "call_list_calibration": [
+    {
+      "model": "Logistic regression",
+      "actual churners per 100": 80.75,
+      "expected (sum of probabilities) per 100": 84.73858956415017,
+      "actual / expected": 0.9529306590460693
+    },
+    {
+      "model": "XGBoost",
+      "actual churners per 100": 89.25,
+      "expected (sum of probabilities) per 100": 90.73814392089844,
+      "actual / expected": 0.9835995772384794
+    }
+  ],
+  "split_gaps": [
+    {
+      "earlier_block": "train",
+      "later_block": "val",
+      "last_monday_earlier": "2016-05-30",
+      "its_label_window_closes": "2016-07-29",
+      "first_monday_later": "2016-08-01",
+      "gap_days": 63,
+      "passed": true
+    },
+    {
+      "earlier_block": "val",
+      "later_block": "test",
+      "last_monday_earlier": "2016-09-19",
+      "its_label_window_closes": "2016-11-18",
+      "first_monday_later": "2016-11-21",
+      "gap_days": 63,
+      "passed": true
+    }
+  ],
+  "point_in_time": [
+    {
+      "scoring_date": "2016-11-21",
+      "accounts": 7861,
+      "same_population": true,
+      "mismatched_features": "none",
+      "passed": true
+    },
+    {
+      "scoring_date": "2016-12-19",
+      "accounts": 7655,
+      "same_population": true,
+      "mismatched_features": "none",
+      "passed": true
+    },
+    {
+      "scoring_date": "2017-01-09",
+      "accounts": 7744,
+      "same_population": true,
+      "mismatched_features": "none",
+      "passed": true
+    }
+  ],
+  "sanity_post_hoc": {
+    "composition": {
+      "list_slots_on_short_plans": 0.56625,
+      "short_plan_median_price": 0.0,
+      "short_plan_share_of_members": 0.009553528402791585,
+      "short_plan_churn_rate": 0.7303350970017637
+    },
+    "regular_subscribers": [
+      {
+        "model": "Rule (soonest_renewal)",
+        "churners per 100": 5.875,
+        "PR-AUC": 0.04376360624325426,
+        "vs rule": NaN,
+        "CI low": NaN,
+        "CI high": NaN
+      },
+      {
+        "model": "Logistic regression",
+        "churners per 100": 56.75,
+        "PR-AUC": 0.18957380820909886,
+        "vs rule": 50.875,
+        "CI low": 36.625,
+        "CI high": 65.625
+      },
+      {
+        "model": "XGBoost",
+        "churners per 100": 75.5,
+        "PR-AUC": 0.2424887904203217,
+        "vs rule": 69.625,
+        "CI low": 56.75,
+        "CI high": 82.25
+      }
+    ],
+    "regular_base_rate": 0.031085623685840075,
+    "regular_xgb_vs_lr": {
+      "metric": "hits_at_k",
+      "mean_diff": 18.75,
+      "ci_low": 14.375,
+      "ci_high": 23.25,
+      "weeks_a_better": 8,
+      "weeks_b_better": 0,
+      "weeks_tied": 0,
+      "sign_test_p": 0.0078125,
+      "n_weeks": 8,
+      "lag1_autocorr": -0.011893804504953682,
+      "block_ci": {
+        "1": [
+          14.375,
+          23.25
+        ],
+        "2": [
+          14.625,
+          23.125
+        ],
+        "4": [
+          17.75,
+          19.75
+        ],
+        "6": [
+          15.375,
+          22.125
+        ]
+      },
+      "ci_low_conservative": 14.375,
+      "ci_high_conservative": 23.25
+    },
+    "label_noise": {
+      "churners": 10517,
+      "listen_after_grace_on_list": 0.0700280112044818,
+      "listen_after_grace_not_on_list": 0.2363594470046083
+    }
+  }
+}

@@ -222,6 +222,7 @@ def run_model_comparison(
     xgb_iter: int = 20,
     random_state: int = 42,
     families: list[str] | None = None,
+    rule_variants: list[str] | None = None,
 ) -> dict:
     blocks = split_blocks(snap)
     train, val, test = blocks["train"], blocks["val"], blocks["test"]
@@ -236,7 +237,7 @@ def run_model_comparison(
     results: dict[str, ModelResult] = {}
     chosen: dict[str, Pipeline] = {}
     # The rule gets the same tuning target and eligibility as the models.
-    rule, rule_log = select_rule(operational(val), k, label_col=OPS_LABEL)
+    rule, rule_log = select_rule(operational(val), k, label_col=OPS_LABEL, variants=rule_variants)
     _, rule_val = evaluate(rule, val, k)
     results["usage_drop_rule"] = ModelResult(
         "usage_drop_rule", {"variant": rule.variant}, rule_val, 0.0, rule_log
@@ -274,18 +275,22 @@ def run_model_comparison(
         "tenure_days",
         "industry",
     ]
+    # Forward check on the experiment-period weeks. A dataset whose labels for that period are not
+    # final yet (KKBox) has no forward block; it is skipped and reported as empty.
     forward = blocks["experiment"]
+    periods = (("test", test), ("forward", forward)) if len(forward) else (("test", test),)
     test_scores, fwd_scores = test[keep].copy(), forward[keep].copy()
     summary = {}
     weekly_all, ops_all = [], []
     for name, model in final_models.items():
         test_scores[f"score_{name}"] = score_frame(model, test)
-        fwd_scores[f"score_{name}"] = score_frame(model, forward)
+        if len(forward):
+            fwd_scores[f"score_{name}"] = score_frame(model, forward)
         wk, s = evaluate(model, test, k)
         wk["model"] = name
         weekly_all.append(wk)
         ops = {}
-        for period, frame in (("test", test), ("forward", forward)):
+        for period, frame in periods:
             wo, so = evaluate_ops(model, frame, k)
             ops_all.append(wo.assign(model=name, period=period))
             ops[period] = so
@@ -294,7 +299,7 @@ def run_model_comparison(
             "val_ops": results[name].val_ops,
             "test": s,
             "test_ops": ops["test"],
-            "forward_ops": ops["forward"],
+            "forward_ops": ops.get("forward", {}),
             "params": results[name].params,
             "tuning_log": results[name].tuning_log,
         }

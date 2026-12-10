@@ -8,23 +8,33 @@
 -- What KKBox cannot supply: support tickets (empty table) and failed charges (no failures in
 -- the transaction log). Those features are constant 0 on KKBox; say so in the README.
 
+-- DISTINCT: a safeguard in case transactions_v2.csv repeats rows of transactions.csv (it shares none).
 CREATE OR REPLACE TABLE kk_tx AS
-SELECT
+SELECT DISTINCT
     msno,
     strptime(CAST(transaction_date AS VARCHAR), '%Y%m%d')::DATE        AS tx_date,
     strptime(CAST(membership_expire_date AS VARCHAR), '%Y%m%d')::DATE  AS expire_date,
     payment_plan_days, plan_list_price, actual_amount_paid, is_auto_renew, is_cancel
 FROM read_csv_auto('{kk_dir}/transactions*.csv', union_by_name = true);
 
+-- Fixed, label-blind member sample: keep a member when the first 4 hex digits of
+-- md5(salt || ':' || msno) fall below the threshold for the configured fraction ('g' = keep all).
 CREATE OR REPLACE TABLE kk_ids AS
 SELECT msno, ROW_NUMBER() OVER (ORDER BY msno) AS account_id
-FROM (SELECT DISTINCT msno FROM kk_tx);
+FROM (SELECT DISTINCT msno FROM kk_tx)
+WHERE left(md5('{sample_salt}' || ':' || msno), 4) < '{sample_cut}'
+{member_filter};
 
--- Paid periods: each valid (non-cancel) transaction pays until its expire date.
+-- Paid periods: each valid (non-cancel) transaction pays until its expire date. ~10k member-days
+-- have several transactions with different expiry dates; as-of joins would then pick one
+-- arbitrarily (different features on every run), so there is one period per member and start
+-- date, paid through the latest expiry. Every choice below is deterministic for the same reason.
 CREATE OR REPLACE TABLE billing_periods AS
-SELECT i.account_id, t.tx_date AS period_start, t.expire_date AS period_end, t.actual_amount_paid AS amount
+SELECT i.account_id, t.tx_date AS period_start, MAX(t.expire_date) AS period_end,
+       SUM(t.actual_amount_paid) AS amount
 FROM kk_tx t JOIN kk_ids i USING (msno)
-WHERE t.is_cancel = 0 AND t.expire_date > t.tx_date;
+WHERE t.is_cancel = 0 AND t.expire_date > t.tx_date
+GROUP BY i.account_id, t.tx_date;
 
 -- Churn = first expiry not followed by a new paid period within 30 days.
 CREATE OR REPLACE TABLE kk_gaps AS
@@ -52,22 +62,42 @@ GROUP BY i.account_id;
 CREATE OR REPLACE TABLE plan_history AS
 SELECT i.account_id,
        CAST(t.payment_plan_days AS VARCHAR) || 'd'                         AS plan,
-       ROUND(t.plan_list_price * 30.0 / NULLIF(t.payment_plan_days, 0), 2) AS mrr,
+       -- Price per 30 days. ~0.9M transactions record plan length 0 and list price 0 although the
+       -- member paid (~158 on average) for a ~31-day period: use what was paid and the period the
+       -- transaction itself set (both known when it happens). 0 if still undefined.
+       COALESCE(ROUND(
+           CASE WHEN t.plan_list_price > 0 THEN t.plan_list_price ELSE t.actual_amount_paid END * 30.0
+           / NULLIF(CASE WHEN t.payment_plan_days > 0 THEN t.payment_plan_days
+                         ELSE GREATEST(DATE_DIFF('day', t.tx_date, t.expire_date), 0) END, 0), 2), 0) AS mrr,
        1                                                                   AS seats,
        t.tx_date                                                           AS effective_from,
        LEAD(t.tx_date) OVER (PARTITION BY i.account_id ORDER BY t.tx_date) AS effective_to
-FROM kk_tx t JOIN kk_ids i USING (msno)
-WHERE t.is_cancel = 0;
+FROM (
+    -- one plan per member and day: the transaction that set the latest expiry (fixed tie-breaks)
+    SELECT * FROM kk_tx WHERE is_cancel = 0
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY msno, tx_date
+        ORDER BY expire_date DESC, payment_plan_days DESC, plan_list_price DESC,
+                 actual_amount_paid DESC, is_auto_renew DESC) = 1
+) t JOIN kk_ids i USING (msno);
 
 CREATE OR REPLACE TABLE payments AS
-SELECT ROW_NUMBER() OVER () AS payment_id, i.account_id, CAST(t.tx_date AS TIMESTAMP) AS attempted_at,
+SELECT ROW_NUMBER() OVER (ORDER BY i.account_id, t.tx_date, t.expire_date, t.payment_plan_days,
+                          t.plan_list_price, t.actual_amount_paid, t.is_cancel, t.is_auto_renew)
+           AS payment_id, i.account_id, CAST(t.tx_date AS TIMESTAMP) AS attempted_at,
        t.actual_amount_paid AS amount, 'succeeded' AS status, CAST(NULL AS VARCHAR) AS failure_code
 FROM kk_tx t JOIN kk_ids i USING (msno);
 
 CREATE OR REPLACE TABLE accounts AS
 SELECT i.account_id,
-       COALESCE(strptime(CAST(m.registration_init_time AS VARCHAR), '%Y%m%d')::DATE, s.start_date) AS signup_date,
-       CASE WHEN (SELECT MAX(payment_plan_days) FROM kk_tx x WHERE x.msno = i.msno) >= 360
+       -- A member cannot have paid before registering: a later registration date is a data error.
+       LEAST(COALESCE(strptime(CAST(m.registration_init_time AS VARCHAR), '%Y%m%d')::DATE, s.start_date),
+             s.start_date)                                                  AS signup_date,
+       -- Billing cycle of the FIRST paid plan: known from the start. (A max over all transactions
+       -- would let a later switch to an annual plan leak into earlier snapshots.)
+       CASE WHEN (SELECT payment_plan_days FROM kk_tx x
+                  WHERE x.msno = i.msno AND x.is_cancel = 0 AND x.expire_date > x.tx_date
+                  ORDER BY tx_date, expire_date DESC, payment_plan_days DESC LIMIT 1) >= 360
             THEN 'annual' ELSE 'monthly' END                               AS billing_cycle,
        'consumer_music'                                                     AS industry,
        'individual'                                                         AS company_size,

@@ -66,6 +66,8 @@ def stage_snapshots(cfg: Config) -> pd.DataFrame:
     snap = build_from_parquet(cfg, p.raw)
     validate_snapshots(snap)
     p.processed.mkdir(parents=True, exist_ok=True)
+    if "lapsed_excluded" in snap.attrs:
+        _dump(snap.attrs["lapsed_excluded"], p.metrics / "lapsed_rows_excluded.json")
     snap.to_parquet(p.snapshots, index=False)
     by_block = (
         snap[snap["label_complete"]]
@@ -93,8 +95,9 @@ def stage_train(cfg: Config, families: list[str] | None = None) -> dict:
         cfg["models"]["xgb_search_iter"],
         cfg["models"]["random_state"],
         families,
+        cfg["models"].get("rule_variants"),
     )
-    if "xgboost" in res["summary"]:
+    if "xgboost" in res["summary"] and cfg["models"].get("production_model", True):
         fit_production_model(
             snap,
             res["summary"]["xgboost"]["params"],

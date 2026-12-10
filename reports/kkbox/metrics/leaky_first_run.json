@@ -1,0 +1,49 @@
+{
+  "note": "First KKBox run, before the members-file / listening-log coverage leak was found. Aggregates only.",
+  "top_k": [
+    {
+      "model": "Usage-drop rule",
+      "val churners per 100 (selection)": 18.625,
+      "test churners per 100": 20.0,
+      "test recall@100": 0.004716957288261111,
+      "test PR-AUC": 0.08012209029465503,
+      "test ROC-AUC": 0.6560779585876519,
+      "test base rate": 0.039120946470624376
+    },
+    {
+      "model": "Logistic regression",
+      "val churners per 100 (selection)": 63.75,
+      "test churners per 100": 90.625,
+      "test recall@100": 0.031093306116898065,
+      "test PR-AUC": 0.31579603103622184,
+      "test ROC-AUC": 0.8095347520964011,
+      "test base rate": 0.039120946470624376
+    },
+    {
+      "model": "XGBoost",
+      "val churners per 100 (selection)": 87.375,
+      "test churners per 100": 85.125,
+      "test recall@100": 0.028546311927170782,
+      "test PR-AUC": 0.36992865555086296,
+      "test ROC-AUC": 0.839911869955124,
+      "test base rate": 0.039120946470624376
+    }
+  ],
+  "paired_vs_rule": {
+    "logistic_regression": {
+      "n_weeks": 8,
+      "mean_diff": 70.625,
+      "ci_low_conservative": 49.75,
+      "ci_high_conservative": 82.625,
+      "weeks_a_better": 8
+    },
+    "xgboost": {
+      "n_weeks": 8,
+      "mean_diff": 65.125,
+      "ci_low_conservative": 45.0,
+      "ci_high_conservative": 80.625,
+      "weeks_a_better": 8
+    }
+  },
+  "rule_variant": "soonest_renewal"
+}

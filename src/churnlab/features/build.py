@@ -69,6 +69,24 @@ def build_snapshots(
         ORDER BY scoring_date, account_id
     """).df()
     snap["scoring_date"] = pd.to_datetime(snap["scoring_date"])
+    if cfg["scoring"].get("exclude_lapsed", False):
+        # KKBox: a member whose paid period has already ended is in the renewal grace window. The
+        # population keeps them only if they later renew (a churner's end date is already past),
+        # so keeping them would select on the future. Score only members paid through the Monday.
+        done = snap[snap["label_complete"]]
+        rate = lambda d: float(d["churn_30d"].mean()) if len(d) else None  # noqa: E731
+        lapsed = done[done["in_dunning"] == 1]
+        before = lapsed[lapsed["days_until_renewal"] < 0]  # kept only if they renew: the leak
+        excluded = {
+            "rows": int(len(lapsed)),
+            "rows_ended_before_monday": int(len(before)),
+            "churn_rate_ended_before_monday": rate(before),
+            "rows_ending_on_monday": int(len(lapsed) - len(before)),
+            "churn_rate_ending_on_monday": rate(lapsed[lapsed["days_until_renewal"] >= 0]),
+            "churn_rate_paid_through": rate(done[done["in_dunning"] == 0]),
+        }
+        snap = snap[snap["in_dunning"] == 0].reset_index(drop=True)
+        snap.attrs["lapsed_excluded"] = excluded
     cal = cfg.calendar
     snap["block"] = snap["scoring_date"].dt.date.map(cal.assign_block)
     return snap

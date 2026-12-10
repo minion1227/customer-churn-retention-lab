@@ -43,10 +43,12 @@ def main() -> None:
     )
     daily = (
         logs.withColumn("activity_date", F.to_date(F.col("date").cast("string"), "yyyyMMdd"))
+        # corrupt rows (negative, or more than a day in one day): clamp, as the DuckDB adapter does
+        .withColumn("secs", F.least(F.greatest(F.col("total_secs"), F.lit(0.0)), F.lit(86400.0)))
         .groupBy("msno", "activity_date")
         .agg(
             F.sum("num_unq").alias("sessions"),
-            F.round(F.sum("total_secs") / 60).cast("int").alias("usage_minutes"),
+            F.round(F.sum("secs") / 60).cast("int").alias("usage_minutes"),
         )
         .where(F.col("usage_minutes") > 0)
         .withColumn("active_users", F.lit(1))

@@ -14,7 +14,8 @@ needed to run it weekly.
 > ([`src/churnlab/data/synthetic.py`](src/churnlab/data/synthetic.py)): 52k accounts over 3.4 years,
 > 19M rows, with seasonality, a price increase, failed-payment retries, annual renewals and hidden churn
 > drivers. Experiment outcomes are **simulated** with a known true effect. The numbers demonstrate the
-> method; they say nothing about real customers.
+> method; they say nothing about real customers. The ranking pipeline has also been run on **real**
+> dated records (KKBox, fact 3), reported as aggregates only.
 
 ## Three facts first
 
@@ -26,17 +27,20 @@ needed to run it weekly.
    3.6 pp, but net value per account is $6.38 with a 95% interval from −$7.64 to $20.40, so the pre-registered
    rule says **iterate**, not scale. At this capacity the trial could only have confirmed profit for an
    effect of about 5 pp or more.
-3. **Real-data validation is pending.** The KKBox adapter is tested on hand-built records only; the
-   benchmark protocol is fixed in [`docs/real_data_validation.md`](docs/real_data_validation.md) and no
-   real-data number is claimed anywhere.
+3. **On real subscription data (KKBox music streaming, 197,913 members), the same pipeline's XGBoost list
+   held 89 future churners per 100 slots against 22 for the tuned rule** (8 test weeks, base rate 3.8%;
+   difference +67, 95% CI +46 to +83). That needs context, which the
+   [benchmark report](reports/kkbox/benchmark_report.md) gives: free trials fill 57% of the list, and on
+   paying subscribers alone it is 76 per 100. Getting there meant fixing four data problems and one real
+   leak, each recorded in the [protocol](docs/real_data_validation.md).
 
 ### Would I give the retention team this list next Monday?
 
 **Yes, as a replacement for the rule, not as proof that calling works.** The list held about twice as many
 future voluntary churners as the rule on average, and more in every one of 13 test weeks and all 30 later
 weeks that no model was fitted on, so it is the better way to fill the calls the team already makes. **Before funding
-more calls** I would want: (1) the same backtest on real data (the KKBox protocol, then the company's own
-history); (2) a randomized comparison of the model list against the rule at equal capacity, because a list
+more calls** I would want: (1) the same backtest on the company's own history (KKBox shows the
+pipeline holds up on real dated records, not that these numbers transfer); (2) a randomized comparison of the model list against the rule at equal capacity, because a list
 with more churners can still contain fewer people a call can help; and (3) an experiment sized for the
 profit rule, or a better-targeted intervention (uplift), since an effect near the 2.5 pp break-even will
 almost always read out as *iterate*. Designs for (2) and (3) are in
@@ -218,16 +222,42 @@ kaggle competitions download -c kkbox-churn-prediction-challenge -p data/raw/kkb
 uv run python -m churnlab.data.kkbox --kk-dir data/raw/kkbox     # DuckDB scans the raw logs, or:
 spark-submit spark/kkbox_daily_activity.py --logs data/raw/kkbox --out data/raw/kkbox_spark     --first-monday 2015-03-02 --last-monday 2017-01-30            # pre-aggregate 392M log rows with PySpark
 uv run python -m churnlab.data.kkbox --kk-dir data/raw/kkbox --spark-dir data/raw/kkbox_spark
-CHURNLAB_CONFIG=configs/kkbox.yaml uv run churnlab snapshots   # then train / evaluate as usual
+CHURNLAB_CONFIG=configs/kkbox.yaml uv run churnlab snapshots
+CHURNLAB_CONFIG=configs/kkbox.yaml uv run churnlab train --families logistic_regression,xgboost
+CHURNLAB_CONFIG=configs/kkbox.yaml uv run churnlab benchmark   # writes reports/kkbox/benchmark_report.md
 ```
 
 The adapter maps KKBox's churn definition (no renewal within 30 days of expiry) onto the same schema, with
 a 30-day grace period added to the label lag. KKBox has no support tickets or failed charges, so those
 features are constant there, and KKBox does not record why a member left, so the operational label falls
 back to any churn. The adapter is tested on hand-written records, for both the raw-log and the Spark path.
-**The full dataset has not been run.** The benchmark protocol (cohort dates, eligibility, label, feature
-availability, weekly prevalence, baseline, top-k, failure analysis) is fixed in advance in
-[`docs/real_data_validation.md`](docs/real_data_validation.md).
+
+**Result** (10% fixed member sample, 8 test Mondays from 2016-11-21; full report in
+[`reports/kkbox/benchmark_report.md`](reports/kkbox/benchmark_report.md)):
+
+| Future churners per 100 list slots | All eligible members | Paying subscribers only (post hoc) |
+|---|---|---|
+| Rule, tuned on validation (`soonest_renewal`: fewest days to expiry) | 22.2 | 5.9 |
+| Logistic regression | 80.8 | 56.8 |
+| XGBoost (selected on validation) | **89.2** | **75.5** |
+| Base rate | 3.8% | 3.1% |
+
+What it took, all in [`docs/real_data_validation.md`](docs/real_data_validation.md):
+
+* **Fixed before any result:** a grace-window selection leak (lapsed members were kept only if they later
+  renewed), a billing cycle read from future purchases, duplicate and censored transaction files, corrupt
+  listening times, zero-length plans, and same-day purchases that made two runs disagree. The adapter now
+  gives identical tables on every run.
+* **Found after the first result, and reported as such:** members missing from `members_v3.csv` have no
+  listening logs at all, and that file leans toward members still present in 2017, so "no listening data"
+  partly meant "left early". The cohort is now members with a record. Removing it barely moved the
+  headline: the lists are strong because free trials that were never used, and paying members about to
+  expire who stopped listening, rarely renew.
+* **What it does not show:** that contacting anyone helps (KKBox has no outreach data), or that the levels
+  transfer to B2B software. Auto-renew and cancellation flags are not mapped, and about a quarter of
+  labelled churners keep listening after lapsing, a sign of label noise in KKBox's transaction-based label.
+* **Data use:** the competition rules allow use for education and research and forbid redistributing
+  the data. Raw files, snapshots and models stay in git-ignored folders; only aggregates are published.
 
 ## Monitoring
 
@@ -291,14 +321,15 @@ spark/                     PySpark job that pre-aggregates KKBox's 30 GB listeni
 R/                         independent R cross-check of the experiment analysis
 dashboards/                Tableau / Power BI extracts and layout
 demo/bundle/               data bundle the hosted demo (GitHub Pages) is built from
-tests/                     63 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
+tests/                     70 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
 ```
 
 ## Limitations
 
 * **Synthetic world.** The generator encodes my assumptions about churn, so a model that recovers them is
   partly circular. The value here is the method: SQL, splits, metrics, audits, experiment design. The
-  absolute numbers are not evidence. KKBox is the path to real-data numbers.
+  absolute numbers are not evidence. The KKBox benchmark checks the ranking pipeline on real records;
+  it cannot check the experiment.
 * **Simulated experiment.** The treatment effect is assumed by design. It shows that the analysis recovers
   a known effect, not that outreach works.
 * **Enrollment fell short of plan, and the plan powered the wrong test.** The never-re-enrolled pool

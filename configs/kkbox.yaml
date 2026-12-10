@@ -9,12 +9,22 @@ paths:
   reports_dir: reports/kkbox
   artifacts_dir: artifacts/kkbox
 
+kkbox:
+  # Fixed, label-blind member sample so the benchmark runs on a laptop. Chosen before any label
+  # was looked at (docs/real_data_validation.md); keep it fixed for every rerun.
+  sample_frac: 0.10
+  sample_salt: "kkbox-benchmark-2026-12"
+  # Only members with a members-file record (and so with listening logs). Added after the first run:
+  # without it, "no listening rows at all" leaked that a member left before 2017 (amendment 10).
+  require_member_record: true
+
 scoring:
   first_monday: "2015-03-02"
   horizon_days: 30
   grace_days: 30          # KKBox churn = no renewal within 30 days of expiry -> labels final at t+60
   data_end: "2017-03-31"  # last day of the KKBox logs
   capacity: 100
+  exclude_lapsed: true    # score only members paid through the Monday (see features/build.py)
 
 splits:
   train_end: "2016-05-30"
@@ -40,6 +50,8 @@ synthetic: {start_date: "2015-01-01", n_initial_accounts: 0, daily_signups: 0, p
 models:
   xgb_search_iter: 12
   random_state: 42
+  rule_variants: [usage_pct_drop, usage_pct_drop_min_prior, login_day_drop, fewest_login_days, soonest_renewal]
+  production_model: false # no experiment on KKBox, so no calibrated production model
 
 llm:
   provider: offline

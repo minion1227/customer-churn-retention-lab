@@ -20,6 +20,10 @@ VARIANTS = {
     # simply the least active accounts
     "fewest_login_days": "fewest login days in the last 30 days",
 }
+DEFAULT_VARIANTS = tuple(VARIANTS)
+# Opt-in variants (named in a config's models.rule_variants), so adding one never changes the rule
+# chosen in another dataset's run.
+VARIANTS["soonest_renewal"] = "fewest days until the paid period ends (expiry date)"
 
 
 class UsageDropRule:
@@ -49,6 +53,8 @@ class UsageDropRule:
                 -X["usage_change"].to_numpy(float),
                 -9.0,
             )
+        elif v == "soonest_renewal":
+            s = -X["days_until_renewal"].to_numpy(float)
         elif v == "login_day_drop":
             s = (X["login_days_prev_30"] - X["login_days_30"]).to_numpy(float)
         else:
@@ -63,7 +69,10 @@ class UsageDropRule:
 
 
 def select_rule(
-    val: pd.DataFrame, k: int, label_col: str = "churn_30d"
+    val: pd.DataFrame,
+    k: int,
+    label_col: str = "churn_30d",
+    variants: tuple[str, ...] | list[str] | None = None,
 ) -> tuple[UsageDropRule, list[dict]]:
     """Pick the rule variant with the best mean weekly precision@k on validation weeks.
 
@@ -72,7 +81,7 @@ def select_rule(
     from churnlab.evaluation.metrics import summarize, weekly_metrics
 
     log = []
-    for v in VARIANTS:
+    for v in variants or DEFAULT_VARIANTS:
         rule = UsageDropRule(v)
         t = val[["scoring_date", "account_id", label_col]].assign(score=rule.predict_score(val))
         s = summarize(weekly_metrics(t, "score", k, label_col=label_col))

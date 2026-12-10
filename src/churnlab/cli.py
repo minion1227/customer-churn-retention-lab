@@ -50,6 +50,14 @@ def evaluate(config: str = None):
 
 
 @app.command()
+def benchmark(config: str = None):
+    """Real-data benchmark report (KKBox): writes <reports_dir>/benchmark_report.md."""
+    from churnlab.evaluation.real_benchmark import stage_benchmark
+
+    stage_benchmark(load_config(config))
+
+
+@app.command()
 def score(
     week: str = typer.Option(None, help="scoring Monday YYYY-MM-DD (default: latest)"),
     config: str = None,

@@ -2,24 +2,42 @@
 -- scoring date (Monday 00:00). tests/test_leakage.py deletes all events on or after a
 -- scoring date and asserts these features do not change.
 
+-- Scaling note: each event is joined to the few scoring Mondays whose lookback window contains
+-- it (a range join against the small scoring_dates table), aggregated, and only then attached to
+-- the population. Joining population x all of an account's events and filtering afterwards gives
+-- the same numbers but grows with (Mondays x events per account): billions of pairs on KKBox.
+
 -- 1) Recent activity and change in behaviour (60-day lookback)
+CREATE OR REPLACE TABLE activity_by_monday AS
+SELECT
+    sd.scoring_date,
+    a.account_id,
+    COUNT(*) FILTER (WHERE a.activity_date >= sd.scoring_date - INTERVAL 7 DAY)  AS login_days_7,
+    COUNT(*) FILTER (WHERE a.activity_date >= sd.scoring_date - INTERVAL 30 DAY) AS login_days_30,
+    COUNT(*) FILTER (WHERE a.activity_date <  sd.scoring_date - INTERVAL 30 DAY) AS login_days_prev_30,
+    SUM(a.usage_minutes) FILTER (WHERE a.activity_date >= sd.scoring_date - INTERVAL 30 DAY) AS usage_minutes_30,
+    SUM(a.usage_minutes) FILTER (WHERE a.activity_date <  sd.scoring_date - INTERVAL 30 DAY) AS usage_minutes_prev_30,
+    SUM(a.active_users)  FILTER (WHERE a.activity_date >= sd.scoring_date - INTERVAL 30 DAY) AS active_users_30,
+    MAX(a.activity_date)                                                         AS last_active
+FROM activity_daily AS a
+JOIN scoring_dates AS sd
+  ON a.activity_date <  sd.scoring_date
+ AND a.activity_date >= sd.scoring_date - INTERVAL 60 DAY
+GROUP BY sd.scoring_date, a.account_id;
+
 CREATE OR REPLACE TABLE feat_activity AS
 SELECT
     p.scoring_date,
     p.account_id,
-    COUNT(a.activity_date) FILTER (WHERE a.activity_date >= p.scoring_date - INTERVAL 7 DAY)  AS login_days_7,
-    COUNT(a.activity_date) FILTER (WHERE a.activity_date >= p.scoring_date - INTERVAL 30 DAY) AS login_days_30,
-    COUNT(a.activity_date) FILTER (WHERE a.activity_date <  p.scoring_date - INTERVAL 30 DAY) AS login_days_prev_30,
-    COALESCE(SUM(a.usage_minutes) FILTER (WHERE a.activity_date >= p.scoring_date - INTERVAL 30 DAY), 0) AS usage_minutes_30,
-    COALESCE(SUM(a.usage_minutes) FILTER (WHERE a.activity_date <  p.scoring_date - INTERVAL 30 DAY), 0) AS usage_minutes_prev_30,
-    COALESCE(SUM(a.active_users)  FILTER (WHERE a.activity_date >= p.scoring_date - INTERVAL 30 DAY), 0) / 30.0 AS avg_active_users_30,
-    COALESCE(DATE_DIFF('day', MAX(a.activity_date), p.scoring_date), 61) AS days_since_last_active
+    COALESCE(x.login_days_7, 0)          AS login_days_7,
+    COALESCE(x.login_days_30, 0)         AS login_days_30,
+    COALESCE(x.login_days_prev_30, 0)    AS login_days_prev_30,
+    COALESCE(x.usage_minutes_30, 0)      AS usage_minutes_30,
+    COALESCE(x.usage_minutes_prev_30, 0) AS usage_minutes_prev_30,
+    COALESCE(x.active_users_30, 0) / 30.0 AS avg_active_users_30,
+    COALESCE(DATE_DIFF('day', x.last_active, p.scoring_date), 61) AS days_since_last_active
 FROM population AS p
-LEFT JOIN activity_daily AS a
-  ON a.account_id = p.account_id
- AND a.activity_date <  p.scoring_date
- AND a.activity_date >= p.scoring_date - INTERVAL 60 DAY
-GROUP BY p.scoring_date, p.account_id;
+LEFT JOIN activity_by_monday AS x USING (scoring_date, account_id);
 
 -- 2) Subscription history: plan as of the scoring date (plans change over time),
 --    tenure, and days until the paid period ends.
@@ -65,21 +83,28 @@ LEFT JOIN tickets AS t
  AND t.created_at < p.scoring_date
 GROUP BY p.scoring_date, p.account_id;
 
--- 4) Billing friction: failed charges recorded before the scoring date.
+-- 4) Billing friction: failed charges recorded before the scoring date (same scaling pattern).
+CREATE OR REPLACE TABLE failures_by_monday AS
+SELECT
+    sd.scoring_date,
+    pay.account_id,
+    COUNT(pay.payment_id) FILTER (WHERE pay.attempted_at >= sd.scoring_date - INTERVAL 30 DAY) AS failures_30d,
+    COUNT(pay.payment_id)                                                                      AS failures_90d
+FROM payments AS pay
+JOIN scoring_dates AS sd
+  ON pay.attempted_at <  sd.scoring_date
+ AND pay.attempted_at >= sd.scoring_date - INTERVAL 90 DAY
+WHERE pay.status = 'failed'
+GROUP BY sd.scoring_date, pay.account_id;
+
 CREATE OR REPLACE TABLE feat_payments AS
 SELECT
     p.scoring_date,
     p.account_id,
-    COUNT(pay.payment_id) FILTER (WHERE pay.status = 'failed'
-                                    AND pay.attempted_at >= p.scoring_date - INTERVAL 30 DAY) AS payment_failures_30d,
-    COUNT(pay.payment_id) FILTER (WHERE pay.status = 'failed'
-                                    AND pay.attempted_at >= p.scoring_date - INTERVAL 90 DAY) AS payment_failures_90d
+    COALESCE(f.failures_30d, 0) AS payment_failures_30d,
+    COALESCE(f.failures_90d, 0) AS payment_failures_90d
 FROM population AS p
-LEFT JOIN payments AS pay
-  ON pay.account_id = p.account_id
- AND pay.attempted_at < p.scoring_date
- AND pay.attempted_at >= p.scoring_date - INTERVAL 90 DAY
-GROUP BY p.scoring_date, p.account_id;
+LEFT JOIN failures_by_monday AS f USING (scoring_date, account_id);
 
 -- 5) Assemble one row per (account, scoring_date).
 CREATE OR REPLACE TABLE features AS

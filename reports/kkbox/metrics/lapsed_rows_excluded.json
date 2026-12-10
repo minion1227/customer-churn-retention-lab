@@ -1,0 +1,8 @@
+{
+  "rows": 289517,
+  "rows_ended_before_monday": 138173,
+  "churn_rate_ended_before_monday": 0.017123461168245604,
+  "rows_ending_on_monday": 151344,
+  "churn_rate_ending_on_monday": 0.18018553758325404,
+  "churn_rate_paid_through": 0.05105746079649878
+}

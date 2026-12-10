@@ -43,7 +43,10 @@ def _save(fig, path: Path) -> Path:
     return path
 
 
-def weekly_precision(weekly: pd.DataFrame, k: int, path: Path) -> Path:
+def weekly_precision(
+    weekly: pd.DataFrame, k: int, path: Path, labels: dict[str, str] | None = None
+) -> Path:
+    labels = {**LABELS, **(labels or {})}
     fig, ax = plt.subplots(figsize=(9, 4.5))
     for name in ["usage_drop_rule", "logistic_regression", "random_forest", "xgboost"]:
         w = weekly[weekly["model"] == name]
@@ -54,7 +57,7 @@ def weekly_precision(weekly: pd.DataFrame, k: int, path: Path) -> Path:
                 marker="o",
                 lw=2 if name == "xgboost" else 1.3,
                 color=PALETTE[name],
-                label=LABELS[name],
+                label=labels[name],
             )
     base = weekly[weekly["model"] == "usage_drop_rule"]
     ax.plot(
