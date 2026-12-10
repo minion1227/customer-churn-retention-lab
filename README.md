@@ -303,7 +303,7 @@ The dashboard's photographs come from the [NASA Image and Video Library](https:/
 | Highlights: leakage audit | Pleiades tape-storage library ([ACD15-0062-021](https://images.nasa.gov/details/ACD15-0062-021)) | NASA Ames, Dominic Hart |
 | Highlights: experiment | Simulation results on the NAS hyperwall, cropped ([ARC-2007-ACD07-0064-007](https://images.nasa.gov/details/ARC-2007-ACD07-0064-007)) | NASA Ames, Eric James |
 | Highlights: monitoring | Hubble operations control room, telemetry consoles ([GSFCRR2021071551](https://images.nasa.gov/details/GSFCRR2021071551)) | NASA Goddard, Rebecca Roth |
-| Page background (dark) | The Milky Way over Earth's limb ([iss060e022358](https://images.nasa.gov/details/iss060e022358)) | NASA JSC |
-| Page background (light) | Clouds around Mount Kilimanjaro from the ISS ([iss071e378517](https://images.nasa.gov/details/iss071e378517)) | NASA JSC |
+| Page background (dark) | Rows of the Pleiades supercomputer ([ACD15-0062-004](https://images.nasa.gov/details/ACD15-0062-004)) | NASA Ames, Dominic Hart |
+| Page background (light) | An aisle of the Pleiades supercomputer ([ARC-2008-ACD08-0272-008](https://images.nasa.gov/details/ARC-2008-ACD08-0272-008)) | NASA Ames, Dominic Hart |
 
 License: MIT. All data in this repository is synthetic.
