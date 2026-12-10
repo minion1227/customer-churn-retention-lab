@@ -1,6 +1,6 @@
 /* Retention Lab dashboard: "Data Lab".
    An ink-navy sidebar and a cyan signal accent in both themes; cool slate paper in light mode, deep navy in dark.
-   Headings and figures are Manrope, figures filled with a cyan-to-blue gradient; small labels are JetBrains Mono; interface text is Inter at 500 and above.
+   Headings and figures are Roboto (figures at 800), filled with a cyan-to-blue gradient; small labels are JetBrains Mono; interface text is Inter at 500 and above.
    Chart series keep the validated reference palette (re-checked against these surfaces), and dark mode
    is selected (its own steps), not flipped. */
 
@@ -8,7 +8,7 @@
   color-scheme: light;
   --content-w: 1440px;            /* 1376px of content + 32px gutters */
   --side-w: 256px;
-  --display: Manrope, "Segoe UI", system-ui, -apple-system, sans-serif;
+  --display: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
   --page: #edf1f6;
   --page-glow: rgba(34, 211, 238, 0.16);
@@ -52,10 +52,21 @@
   --critical-wash: #fbe9e5;
   --chip: #eef2f7;
   /* the sidebar and hero cards are midnight in both themes */
-  --ink-1: #0b1220;
-  --ink-2: #060a14;
-  --ink-text: #e6edf7;
-  --ink-muted: #a5abbb;
+  /* the sidebar and the hero card: sapphire in light mode (ocean blue into royal blue), midnight navy in dark */
+  --ink-1: #0f5a87;
+  --ink-2: #172d6b;
+  --ink-text: #f0f7ff;
+  --ink-muted: #b9d3ea;
+  --ink-accent: #a5f3fc;          /* small caps on the sidebar */
+  --hero-base: linear-gradient(150deg, #10679a 0%, #164a8f 50%, #1d3278 100%);
+  --hero-text-2: #cfe3f5;
+  --hero-label: #a5f3fc;
+  --hero-text-3: #a9c6e2;
+  --hero-chip: #1f5596;
+  --hero-mute: #86a6cf;
+  --hero-surface: #1a4c8c;
+  --hero-fig: linear-gradient(115deg, #5eead4 0%, #67e8f9 45%, #bae6fd 100%);
+  --hero-shadow: 0 2px 4px rgba(16, 55, 120, 0.18), 0 22px 50px rgba(22, 74, 143, 0.3);
   --ink-line: rgba(103, 232, 249, 0.16);
 }
 @media (prefers-color-scheme: dark) {
@@ -96,6 +107,18 @@
     --chip: #161f2f;
     --ink-1: #0c1424;
     --ink-2: #070b15;
+    --ink-text: #e6edf7;
+    --ink-muted: #a5abbb;
+    --ink-accent: #06b6d4;
+    --hero-base: linear-gradient(150deg, #19223d 0%, #0d1326 55%, #080c1a 100%);
+    --hero-text-2: #aab6c8;
+    --hero-label: #67e8f9;
+    --hero-text-3: #8492a6;
+    --hero-chip: #1b2638;
+    --hero-mute: #56607a;
+    --hero-surface: #111a2c;
+    --hero-fig: linear-gradient(115deg, #5eead4 0%, #67e8f9 30%, #60a5fa 70%, #a5b4fc 100%);
+    --hero-shadow: 0 2px 4px rgba(7, 11, 23, 0.2), 0 22px 50px rgba(7, 11, 23, 0.32);
   }
 }
 :root[data-theme="dark"] .viz-root {
@@ -135,6 +158,18 @@
   --chip: #161f2f;
   --ink-1: #0c1424;
   --ink-2: #070b15;
+  --ink-text: #e6edf7;
+  --ink-muted: #a5abbb;
+  --ink-accent: #06b6d4;
+  --hero-base: linear-gradient(150deg, #19223d 0%, #0d1326 55%, #080c1a 100%);
+  --hero-text-2: #aab6c8;
+  --hero-label: #67e8f9;
+  --hero-text-3: #8492a6;
+  --hero-chip: #1b2638;
+  --hero-mute: #56607a;
+  --hero-surface: #111a2c;
+  --hero-fig: linear-gradient(115deg, #5eead4 0%, #67e8f9 30%, #60a5fa 70%, #a5b4fc 100%);
+  --hero-shadow: 0 2px 4px rgba(7, 11, 23, 0.2), 0 22px 50px rgba(7, 11, 23, 0.32);
 }
 
 * { box-sizing: border-box; }
@@ -198,15 +233,15 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .brand-mark rect { fill: url(#brand-grad); }
 .brand-mark path { stroke: #0b1220; stroke-width: 3.2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
-.brand-text strong { font-family: var(--display); font-size: 21px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink-text); }
+.brand-text strong { font-family: var(--display); font-size: 21px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; color: var(--ink-text); }
 .brand-text small {
   margin-top: 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap;
-  color: var(--signal);
+  color: var(--ink-accent);
 }
 .nav-label {
   display: flex; align-items: center; gap: 10px;
   padding: 0 12px; margin: 0 0 10px; font-size: 10.5px; font-weight: 700;
-  letter-spacing: 0.18em; text-transform: uppercase; color: rgba(103, 232, 249, 0.7);
+  letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-accent); opacity: 0.85;
 }
 .nav-label::after { content: ""; flex: 1; height: 1px; background: var(--ink-line); }
 .nav { display: flex; flex-direction: column; gap: 4px; }
@@ -264,7 +299,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 }
 .topbar h1 {
   margin: 0; font-family: var(--display); font-size: 32px; font-weight: 800;
-  letter-spacing: -0.025em; line-height: 1.1;
+  letter-spacing: -0.015em; line-height: 1.1;
 }
 .topbar p { margin: 6px 0 0; font-size: 13.5px; font-weight: 500; }
 .topbar-actions { display: flex; align-items: center; gap: 10px; }
@@ -346,7 +381,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
 .card-head h2 {
   margin: 0; font-family: var(--display); font-size: 21px; font-weight: 750;
-  letter-spacing: -0.015em; line-height: 1.2;
+  letter-spacing: -0.01em; line-height: 1.2;
 }
 .card-head p { margin: 6px 0 0; font-size: 13.5px; font-weight: 500; color: var(--text-secondary); max-width: 78ch; }
 .card-tools { display: flex; gap: 6px; flex-shrink: 0; }
@@ -399,12 +434,22 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   pointer-events: none;
 }
 .hero > * { position: relative; z-index: 1; }
+.hero {   /* its own colours per theme (sapphire in light, navy in dark); the carousel stays midnight behind its photos */
+  --text-secondary: var(--hero-text-2); --text-tertiary: var(--hero-text-3); --chip: var(--hero-chip);
+  --muted-mark: var(--hero-mute); --surface-1: var(--hero-surface); --fig: var(--hero-fig);
+  background:
+    radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--spot), transparent 65%),
+    radial-gradient(380px 240px at 100% 0%, rgba(103, 232, 249, 0.22), transparent 70%),
+    radial-gradient(300px 220px at 0% 100%, rgba(51, 140, 237, 0.16), transparent 70%),
+    var(--hero-base);
+  box-shadow: var(--hero-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
 .hero .label {
   font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
-  color: #67e8f9; max-width: 36ch; line-height: 1.45;
+  color: var(--hero-label); max-width: 36ch; line-height: 1.45;
 }
 .hero .value, .car-stat {
-  font-family: var(--display); font-size: 68px; font-weight: 800; letter-spacing: -0.035em; line-height: 1;
+  font-family: var(--display); font-size: 68px; font-weight: 800; letter-spacing: -0.02em; line-height: 1;
   font-variant-numeric: lining-nums tabular-nums;
   width: fit-content;
   color: #67e8f9;
@@ -439,7 +484,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 }
 .tile-ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .tile .value {
-  font-family: var(--display); font-size: 36px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05;
+  font-family: var(--display); font-size: 36px; font-weight: 800; letter-spacing: -0.015em; line-height: 1.05;
   font-variant-numeric: lining-nums tabular-nums;
   width: fit-content; color: var(--accent);
   background: var(--fig); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
@@ -808,7 +853,7 @@ a.chip:hover { text-decoration: none; filter: brightness(1.05); }
   border: 1px solid rgba(103, 232, 249, 0.38); background: rgba(103, 232, 249, 0.08);
 }
 .car-body { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 22px; }
-.car-stat { white-space: nowrap; font-size: 96px; letter-spacing: -0.035em; }
+.car-stat { white-space: nowrap; font-size: 96px; letter-spacing: -0.025em; }
 .car-stat small { font-size: 19px; margin-left: 12px; }
 .car-copy { max-width: min(62ch, 100%); }
 .car-text { margin: 0; font-size: 17px; font-weight: 500; line-height: 1.6; color: var(--text-primary); text-shadow: 0 1px 12px rgba(7, 11, 24, 0.6); }

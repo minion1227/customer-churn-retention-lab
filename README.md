@@ -301,7 +301,7 @@ The dashboard's photographs come from the [NASA Image and Video Library](https:/
 | Highlights: this week | The "Discover" supercomputer, NASA Center for Climate Simulation ([GSFC_20151001_2015-17981_264-268](https://images.nasa.gov/details/GSFC_20151001_2015-17981_264-268)) | NASA Goddard, Bill Hrybyk |
 | Highlights: models | The Pleiades supercomputer, NASA Advanced Supercomputing facility ([ARC-2008-ACD08-0272-005](https://images.nasa.gov/details/ARC-2008-ACD08-0272-005)) | NASA Ames, Dominic Hart |
 | Highlights: leakage audit | Pleiades tape-storage library ([ACD15-0062-021](https://images.nasa.gov/details/ACD15-0062-021)) | NASA Ames, Dominic Hart |
-| Highlights: experiment | Simulation results on the NAS hyperwall, cropped ([ARC-2007-ACD07-0064-007](https://images.nasa.gov/details/ARC-2007-ACD07-0064-007)) | NASA Ames, Eric James |
+| Highlights: experiment | Test-monitoring control room, Propulsion Systems Lab ([GRC-2025-C-07466](https://images.nasa.gov/details/GRC-2025-C-07466)) | NASA Glenn, Quentin Schwinn |
 | Highlights: monitoring | Hubble operations control room, telemetry consoles ([GSFCRR2021071551](https://images.nasa.gov/details/GSFCRR2021071551)) | NASA Goddard, Rebecca Roth |
 | Page background (dark) | Rows of the Pleiades supercomputer ([ACD15-0062-004](https://images.nasa.gov/details/ACD15-0062-004)) | NASA Ames, Dominic Hart |
 | Page background (light) | An aisle of the Pleiades supercomputer ([ARC-2008-ACD08-0272-008](https://images.nasa.gov/details/ARC-2008-ACD08-0272-008)) | NASA Ames, Dominic Hart |
