@@ -286,7 +286,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 :root[data-theme="dark"] .ico-moon { display: block; }
 
 /* ---------------------------------------------------------------- view */
-.view { padding: 30px 32px 72px; outline: none; max-width: var(--content-w); width: 100%; margin: 0 auto; }
+.view { position: relative; z-index: 1; padding: 30px 32px 72px; outline: none; max-width: var(--content-w); width: 100%; margin: 0 auto; }
 .view.loading { opacity: 0.55; transition: opacity 0.15s; }
 .view.enter > * { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .view.enter > *:nth-child(2) { animation-delay: 0.05s; }
@@ -327,9 +327,12 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .hero .value { font-size: 48px; }
 }
 
+@property --spot { syntax: "<color>"; inherits: false; initial-value: transparent; }
 .card {
   position: relative;
-  background: var(--surface-1);
+  background-color: var(--surface-1);
+  background-image: radial-gradient(520px circle at var(--mx, 50%) var(--my, 0%), var(--spot), transparent 65%);
+  transition: --spot 0.35s ease;
   border: 1px solid var(--border);
   border-radius: 20px;
   box-shadow: var(--shadow), var(--highlight);
@@ -354,8 +357,9 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .seg button[aria-pressed="true"] { background: var(--surface-1); color: var(--text-primary); box-shadow: var(--shadow), inset 0 -2px 0 var(--gold); }
 
 /* ---------------------------------------------------------------- figures */
-/* The hero is a midnight "black card" in both themes: its own tokens, gold-foil figure. */
-.hero {
+/* The hero and the highlights carousel are midnight "black cards" in both themes: their own tokens, gold-foil figures. */
+.hero, .carousel {
+  --spot-color: rgba(233, 207, 136, 0.13);
   --text-primary: #f5efe1;
   --text-secondary: #b6bacb;
   --text-tertiary: #8e93a5;
@@ -372,13 +376,14 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   overflow: hidden;
   color: var(--text-primary);
   background:
+    radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), var(--spot), transparent 65%),
     radial-gradient(380px 240px at 100% 0%, rgba(233, 207, 136, 0.22), transparent 70%),
     radial-gradient(300px 220px at 0% 100%, rgba(51, 140, 237, 0.16), transparent 70%),
     linear-gradient(150deg, #19223d 0%, #0d1326 55%, #080c1a 100%);
   border: 1px solid rgba(233, 207, 136, 0.38);
   box-shadow: 0 2px 4px rgba(7, 11, 23, 0.2), 0 22px 50px rgba(7, 11, 23, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
-.hero::before {   /* foil hairline along the top edge */
+.hero::before, .carousel::before {   /* foil hairline along the top edge */
   content: ""; position: absolute; left: 24px; right: 24px; top: 0; height: 2px;
   background: var(--foil); opacity: 0.9; border-radius: 0 0 2px 2px;
 }
@@ -393,22 +398,24 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   font-size: 11.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
   color: #e3c77f; max-width: 36ch; line-height: 1.45;
 }
-.hero .value {
+.hero .value, .car-stat {
   font-family: var(--serif); font-size: 68px; font-weight: 800; letter-spacing: -0.02em; line-height: 1;
   font-variant-numeric: lining-nums tabular-nums;
   color: #ecd08a;
-  background: linear-gradient(180deg, #fbefc8 0%, #e6c473 48%, #c4963f 100%);
+  background: linear-gradient(100deg, #c4963f 18%, #e6c473 34%, #fff3cf 46%, #e6c473 58%, #c4963f 76%);
+  background-size: 260% 100%; background-position: 100% 0;
+  animation: sheen 7s ease-in-out 1.6s infinite;
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 6px 18px rgba(233, 207, 136, 0.18));
 }
-.hero .value small {
+.hero .value small, .car-stat small {
   font-family: Inter, system-ui, sans-serif; font-size: 18px; font-weight: 600; margin-left: 8px; letter-spacing: 0;
   -webkit-text-fill-color: var(--text-secondary); color: var(--text-secondary);
 }
 .hero .note { font-size: 12.5px; font-weight: 500; color: var(--text-secondary); max-width: 54ch; line-height: 1.55; }
 .hero .chip { border-color: var(--border-strong); }
 
-.tile { display: flex; flex-direction: column; gap: 10px; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s; }
+.tile { display: flex; flex-direction: column; gap: 10px; overflow: hidden; transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s, --spot 0.35s; }
 .tile::before {   /* gold hairline that brightens on hover */
   content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px;
   background: var(--foil); opacity: 0.35; transition: opacity 0.2s;
@@ -629,3 +636,212 @@ a.chip:hover { text-decoration: none; filter: brightness(1.05); }
 }
 .error h2 { margin: 0 0 8px; font-family: var(--serif); font-size: 26px; font-weight: 800; }
 .small { font-size: 12.5px; }
+
+/* ================================================================ motion
+   Ambient light behind the page, cards that rise into view, figures that count up, charts that draw,
+   a pointer light on cards and the highlights carousel. All of it stops for prefers-reduced-motion. */
+
+.viz-root {
+  --spot-color: rgba(201, 162, 74, 0.11);
+  --amb-1: rgba(214, 174, 86, 0.26);
+  --amb-2: rgba(37, 125, 224, 0.10);
+  --amb-3: rgba(241, 220, 159, 0.34);
+  --amb-dots: rgba(110, 86, 30, 0.16);
+  --amb-lines: 0.55;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    --spot-color: rgba(226, 193, 114, 0.07);
+    --amb-1: rgba(201, 162, 74, 0.15);
+    --amb-2: rgba(51, 140, 237, 0.14);
+    --amb-3: rgba(110, 90, 220, 0.10);
+    --amb-dots: rgba(233, 207, 136, 0.09);
+    --amb-lines: 0.4;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  --spot-color: rgba(226, 193, 114, 0.07);
+  --amb-1: rgba(201, 162, 74, 0.15);
+  --amb-2: rgba(51, 140, 237, 0.14);
+  --amb-3: rgba(110, 90, 220, 0.10);
+  --amb-dots: rgba(233, 207, 136, 0.09);
+  --amb-lines: 0.4;
+}
+
+/* ---------------------------------------------------------------- ambient background */
+/* Three soft lights drift behind the content; a faint dot grid and slow gold contour lines sit on top.
+   Only transforms animate, so the browser moves layers instead of repainting them. */
+.ambient {
+  position: fixed; top: 0; bottom: 0; left: var(--side-w); right: 0;
+  z-index: 0; overflow: hidden; pointer-events: none;
+}
+.ambient i {
+  position: absolute; border-radius: 50%; will-change: transform;
+}
+.ambient i:nth-child(1) {
+  width: 62vmax; height: 62vmax; top: -30vmax; right: -16vmax;
+  background: radial-gradient(closest-side, var(--amb-1), transparent);
+  animation: drift-a 44s ease-in-out infinite alternate;
+}
+.ambient i:nth-child(2) {
+  width: 70vmax; height: 70vmax; bottom: -38vmax; left: -22vmax;
+  background: radial-gradient(closest-side, var(--amb-2), transparent);
+  animation: drift-b 56s ease-in-out infinite alternate;
+}
+.ambient i:nth-child(3) {
+  width: 42vmax; height: 42vmax; top: 34%; left: 38%;
+  background: radial-gradient(closest-side, var(--amb-3), transparent);
+  animation: drift-c 68s ease-in-out infinite alternate;
+}
+.ambient::before {   /* gold contour lines, panning slowly sideways; the tile repeats seamlessly every 1200px */
+  content: ""; position: absolute; top: 0; left: 0; height: 640px; width: calc(100% + 1200px);
+  opacity: var(--amb-lines);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='640' viewBox='0 0 1200 640'%3E%3Cg fill='none' stroke='%23c9a24a' stroke-linecap='round'%3E%3Cpath stroke-opacity='.28' stroke-width='1.2' d='M0 300C150 300 250 210 400 210S650 380 800 380 1050 300 1200 300'/%3E%3Cpath stroke-opacity='.2' stroke-width='1' d='M0 340C170 340 230 260 400 260S630 420 800 420 1030 340 1200 340'/%3E%3Cpath stroke-opacity='.14' stroke-width='1' d='M0 380C190 380 210 310 400 310S610 460 800 460 1010 380 1200 380'/%3E%3Cpath stroke-opacity='.1' stroke-width='1' d='M0 250C160 250 240 150 400 150S640 330 800 330 1040 250 1200 250'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0 / 1200px 640px;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 45%, transparent 100%);
+  animation: pan 120s linear infinite;
+  will-change: transform;
+}
+.ambient::after {    /* a dot grid that fades out away from the top right */
+  content: ""; position: absolute; inset: 0;
+  background-image: radial-gradient(var(--amb-dots) 1px, transparent 1.4px);
+  background-size: 26px 26px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 80% 0%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(ellipse 70% 60% at 80% 0%, #000 0%, transparent 70%);
+}
+@keyframes drift-a { to { transform: translate(-14vmax, 10vmax) scale(1.12); } }
+@keyframes drift-b { to { transform: translate(16vmax, -12vmax) scale(0.92); } }
+@keyframes drift-c { to { transform: translate(-18vmax, -14vmax) scale(1.2); } }
+@keyframes pan { to { transform: translateX(-1200px); } }
+@keyframes sheen { 0%, 62% { background-position: 100% 0; } 100% { background-position: 0% 0; } }
+
+/* ---------------------------------------------------------------- pointer light */
+.card:hover, .hero:hover, .carousel:hover { --spot: var(--spot-color); }
+
+/* ---------------------------------------------------------------- cards rise into view */
+.reveal {
+  transition:
+    opacity 0.7s ease var(--reveal-delay, 0ms),
+    transform 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) var(--reveal-delay, 0ms),
+    box-shadow 0.2s, border-color 0.2s, --spot 0.35s;
+}
+.reveal:not(.inview) { opacity: 0; transform: translateY(26px) scale(0.985); }
+
+/* ---------------------------------------------------------------- charts draw in */
+.chart .series-line { stroke-dasharray: 1; animation: draw-line 1.5s cubic-bezier(0.45, 0, 0.2, 1) 0.15s both; }
+.chart .end-mark { transform-box: fill-box; transform-origin: center; animation: pop-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.35) 0.7s both; }
+.chart .series-line ~ .end-mark { animation-delay: 1.45s; }
+.chart .whisker { animation: grow-x 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.chart .bar-h { transform-box: fill-box; transform-origin: left center; animation: grow-x 0.95s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.chart .bar-v { transform-box: fill-box; transform-origin: center bottom; animation: grow-y 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.meter-fill, .compare-fill { transform-origin: left center; animation: grow-x 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; }
+@keyframes draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes grow-y { from { transform: scaleY(0); } }
+/* wait until the card is on screen; a resize redraw does not replay */
+.card:not(.inview) .chart *, .card:not(.inview) .meter-fill, .card:not(.inview) .compare-fill,
+.card:not(.inview).hero .value { animation-play-state: paused; }
+.redraw * { animation: none !important; }
+
+/* ---------------------------------------------------------------- highlights carousel */
+.carousel {
+  padding: 24px 30px 0; overflow: hidden; gap: 0;
+  color: var(--text-primary);
+  background:
+    radial-gradient(520px circle at var(--mx, 50%) var(--my, 0%), var(--spot), transparent 65%),
+    linear-gradient(115deg, #0b1327 0%, #151f3a 48%, #0a0f1f 100%);
+  border: 1px solid rgba(233, 207, 136, 0.32);
+  box-shadow: 0 2px 4px rgba(7, 11, 23, 0.2), 0 26px 60px rgba(7, 11, 23, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.car-aurora { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.car-aurora i { position: absolute; border-radius: 50%; will-change: transform; }
+.car-aurora i:nth-child(1) {
+  width: 520px; height: 520px; top: -300px; right: -80px;
+  background: radial-gradient(closest-side, rgba(233, 207, 136, 0.30), transparent);
+  animation: drift-a 18s ease-in-out infinite alternate;
+}
+.car-aurora i:nth-child(2) {
+  width: 560px; height: 560px; bottom: -380px; left: 10%;
+  background: radial-gradient(closest-side, rgba(51, 140, 237, 0.26), transparent);
+  animation: drift-b 22s ease-in-out infinite alternate;
+}
+.car-aurora i:nth-child(3) {
+  width: 380px; height: 380px; top: -120px; left: 42%;
+  background: radial-gradient(closest-side, rgba(150, 120, 255, 0.14), transparent);
+  animation: drift-c 26s ease-in-out infinite alternate;
+}
+.car-track { position: relative; z-index: 1; display: grid; min-height: 132px; }
+.car-slide {
+  grid-area: 1 / 1; align-self: center;
+  opacity: 0; visibility: hidden; transform: translateX(36px);
+  transition: opacity 0.55s ease, transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s linear 0.55s;
+}
+.car-slide.active { opacity: 1; visibility: visible; transform: none; transition-delay: 0.12s, 0.12s, 0s; }
+.car-kicker {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-secondary);
+}
+.car-tag {
+  color: #ecd08a; padding: 4px 11px; border-radius: 999px;
+  border: 1px solid rgba(233, 207, 136, 0.38); background: rgba(233, 207, 136, 0.08);
+}
+.car-body { display: flex; align-items: center; gap: 22px 40px; margin-top: 14px; }
+.car-stat { flex-shrink: 0; white-space: nowrap; font-size: 64px; filter: drop-shadow(0 6px 18px rgba(233, 207, 136, 0.2)); }
+.car-stat small { font-size: 16px; }
+.car-copy { max-width: 66ch; }
+.car-text { margin: 0; font-size: 15.5px; font-weight: 500; line-height: 1.6; color: var(--text-primary); }
+.car-cta {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 10px;
+  color: #ecd08a; font-weight: 700; font-size: 13.5px;
+}
+.car-cta span { transition: transform 0.2s; }
+.car-cta:hover span { transform: translateX(4px); }
+.car-foot {
+  position: relative; z-index: 1;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-top: 20px; padding: 12px 0 16px; border-top: 1px solid rgba(233, 207, 136, 0.12);
+}
+.car-dots { display: flex; align-items: center; gap: 2px; }
+.car-dot {
+  display: grid; place-items: center; min-width: 22px; height: 24px; padding: 0 3px;
+  border: 0; background: none; cursor: pointer;
+}
+.car-dot::before {
+  content: ""; width: 8px; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.24);
+  transition: width 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.35s;
+}
+.car-dot:hover::before { background: rgba(255, 255, 255, 0.5); }
+.car-dot[aria-current="true"]::before { width: 30px; background: var(--foil); box-shadow: 0 0 10px rgba(233, 207, 136, 0.5); }
+.car-ctrls { display: flex; align-items: center; gap: 8px; }
+.car-count { margin-right: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.car-btn {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+  color: #f5efe1; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(233, 207, 136, 0.28);
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+.car-btn:hover { background: rgba(233, 207, 136, 0.14); border-color: rgba(233, 207, 136, 0.6); transform: translateY(-1px); }
+.car-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.car-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(255, 255, 255, 0.06); z-index: 1; }
+.car-progress-fill { display: block; height: 100%; background: var(--foil); transform: scaleX(0); transform-origin: left center; }
+.car-progress-fill.run { animation: car-progress linear forwards; }
+@keyframes car-progress { to { transform: scaleX(1); } }
+.carousel.single .car-ctrls, .carousel.single .car-dots { opacity: 0; pointer-events: none; }
+@media (max-width: 860px) {
+  .ambient { left: 0; }
+  .carousel { padding: 20px 18px 0; }
+  .car-body { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .car-stat { font-size: 48px; }
+  .car-count { display: none; }
+}
+
+/* ---------------------------------------------------------------- reduced motion, print */
+@media (prefers-reduced-motion: reduce) {
+  .ambient i, .ambient::before, .car-aurora i, .hero .value, .car-stat,
+  .chart *, .meter-fill, .compare-fill, .car-progress-fill.run { animation: none !important; }
+  .reveal, .car-slide { transition: none !important; }
+}
+@media print {
+  .ambient, .car-aurora { display: none; }
+  .reveal:not(.inview) { opacity: 1; transform: none; }
+}

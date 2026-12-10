@@ -148,6 +148,258 @@
     return err;
   }
 
+  // ------------------------------------------------------------------ motion
+  // Cards rise into view as they scroll in; figures count up; charts draw once their card is visible.
+  // Everything here is skipped when the reader asks for reduced motion.
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const motionOK = () => !reducedMotion.matches;
+  const NUM_RE = /\d[\d,]*(?:\.\d+)?/g;
+
+  // Wrap a figure's first numeric text so it can count up. Screen readers get the final text only.
+  function prepareCount(el) {
+    if (el._count || !motionOK()) return;
+    const tn = [...el.childNodes].find((n) => n.nodeType === 3 && /\d/.test(n.nodeValue));
+    if (!tn) return;
+    const final = tn.nodeValue;
+    const tokens = final.match(NUM_RE).map((t) => ({
+      v: parseFloat(t.replace(/,/g, "")), d: (t.split(".")[1] || "").length, comma: t.includes(","),
+    }));
+    const frame = (k) => {
+      let i = 0;
+      return final.replace(NUM_RE, () => {
+        const t = tokens[i++], x = t.v * k;
+        return t.comma ? x.toLocaleString("en-US", { minimumFractionDigits: t.d, maximumFractionDigits: t.d }) : x.toFixed(t.d);
+      });
+    };
+    const vis = h("span", { class: "countup", "aria-hidden": "true", text: frame(0) });
+    tn.replaceWith(h("span", { class: "sr-only", text: final }), vis);
+    el._count = { vis, frame, final };
+  }
+  function startCount(el) {
+    const c = el._count;
+    if (!c) return;
+    const t0 = performance.now(), dur = 1300;
+    cancelAnimationFrame(c.raf);
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      c.vis.textContent = p >= 1 ? c.final : c.frame(1 - Math.pow(1 - p, 3));
+      if (p < 1) c.raf = requestAnimationFrame(step);
+    };
+    c.raf = requestAnimationFrame(step);
+  }
+
+  const seen = "IntersectionObserver" in window
+    ? new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { seen.unobserve(e.target); reveal(e.target); }
+    }, { threshold: 0.12, rootMargin: "0px 0px -32px 0px" })
+    : null;
+  function reveal(card) {
+    card.classList.add("inview");
+    card.querySelectorAll(".hero .value, .tile .value").forEach(startCount);
+    if (card.classList.contains("carousel")) card.dispatchEvent(new Event("carousel:shown"));
+  }
+  function animateView(root) {
+    const cards = root.querySelectorAll(".card, .toolbar, .callout");
+    if (!motionOK() || !seen) { cards.forEach(reveal); return; }
+    cards.forEach((c) => {
+      c.querySelectorAll(".hero .value, .tile .value").forEach(prepareCount);
+      // cards side by side in a grid arrive one after another
+      const grid = c.parentElement && c.parentElement.classList.contains("grid") ? c.parentElement : null;
+      c.style.setProperty("--reveal-delay", grid ? `${[...grid.children].indexOf(c) * 80}ms` : "0ms");
+      c.classList.add("reveal");
+      c.addEventListener("transitionend", function done(ev) {
+        if (ev.target !== c || ev.propertyName !== "opacity") return;
+        c.classList.remove("reveal");  // back to the normal hover transitions
+        c.removeEventListener("transitionend", done);
+      });
+      seen.observe(c);
+    });
+  }
+
+  // A soft light that follows the pointer across cards (pointer devices only).
+  if (matchMedia("(hover: hover)").matches) {
+    document.addEventListener("pointermove", (e) => {
+      const c = e.target.closest && e.target.closest(".card");
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      c.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      c.style.setProperty("--my", `${e.clientY - r.top}px`);
+    }, { passive: true });
+  }
+
+  // ------------------------------------------------------------------ highlights carousel
+  // Auto-advances every 7 s; pauses on hover, on focus and with its pause button; swipe or arrow keys
+  // move it by hand. With reduced motion it never advances on its own.
+  const ICON_PREV = '<svg viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></svg>';
+  const ICON_NEXT = '<svg viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></svg>';
+  const ICON_PAUSE = '<svg viewBox="0 0 20 20"><path d="M7 4v12M13 4v12"/></svg>';
+  const ICON_PLAY = '<svg viewBox="0 0 20 20"><path d="M6 4l10 6-10 6z"/></svg>';
+  function carousel(label) {
+    const DUR = 7000;
+    const slides = [];
+    let idx = 0, timer = null, hover = false, userPaused = !motionOK(), shown = false;
+    const iconBtn = (cls, aria, svgMarkup) => { const b = h("button", { class: `car-btn ${cls}`, type: "button", "aria-label": aria }); b.innerHTML = svgMarkup; return b; };
+    const track = h("div", { class: "car-track", "aria-live": "off" });
+    const dots = h("div", { class: "car-dots", role: "group", "aria-label": "Choose a highlight" });
+    const counter = h("span", { class: "car-count" });
+    const prev = iconBtn("car-prev", "Previous highlight", ICON_PREV);
+    const next = iconBtn("car-next", "Next highlight", ICON_NEXT);
+    const pause = iconBtn("car-pause", "", "");
+    const fill = h("span", { class: "car-progress-fill" });
+    const root = h("section", { class: "card carousel", "aria-roledescription": "carousel", "aria-label": label },
+      h("div", { class: "car-aurora", "aria-hidden": "true" }, h("i"), h("i"), h("i")),
+      track,
+      h("div", { class: "car-foot" }, dots, h("div", { class: "car-ctrls" }, counter, prev, pause, next)),
+      h("div", { class: "car-progress", "aria-hidden": "true" }, fill));
+
+    const running = () => !userPaused && !hover && slides.length > 1 && document.contains(root);
+    function sync() {
+      slides.forEach((s, i) => {
+        const on = i === idx;
+        s.el.classList.toggle("active", on);
+        s.el.setAttribute("aria-label", `${i + 1} of ${slides.length}`);
+        s.el.inert = !on;
+        s.dot.setAttribute("aria-current", on ? "true" : "false");
+      });
+      counter.textContent = `${String(idx + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+      root.classList.toggle("single", slides.length < 2);
+      pause.innerHTML = userPaused ? ICON_PLAY : ICON_PAUSE;
+      pause.setAttribute("aria-label", userPaused ? "Play the highlights" : "Pause the highlights");
+      track.setAttribute("aria-live", running() ? "off" : "polite");
+    }
+    function schedule() {
+      clearTimeout(timer);
+      fill.classList.remove("run");
+      void fill.offsetWidth;  // restart the progress line
+      if (running()) {
+        fill.style.animationDuration = `${DUR}ms`;
+        fill.classList.add("run");
+        timer = setTimeout(() => { if (document.contains(root)) go(idx + 1); }, DUR);
+      }
+      track.setAttribute("aria-live", running() ? "off" : "polite");
+    }
+    function go(i) {
+      if (!slides.length) return;
+      idx = (i + slides.length) % slides.length;
+      sync();
+      if (shown) startCount(slides[idx].stat);
+      schedule();
+    }
+    function add(s) {
+      const stat = h("div", { class: "car-stat value" }, s.stat, s.unit ? h("small", { text: s.unit }) : null);
+      prepareCount(stat);
+      const el = h("div", { class: "car-slide", role: "group", "aria-roledescription": "slide" },
+        h("div", { class: "car-kicker" }, h("span", { class: "car-tag", text: s.tag }), s.kicker ? h("span", { text: s.kicker }) : null),
+        h("div", { class: "car-body" }, stat,
+          h("div", { class: "car-copy" },
+            h("p", { class: "car-text", text: s.text }),
+            s.href ? h("a", { class: "car-cta", href: s.href }, s.cta, h("span", { "aria-hidden": "true", text: " →" })) : null)));
+      const n = slides.length;
+      const dot = h("button", { type: "button", class: "car-dot", "aria-label": `Show highlight ${n + 1}: ${s.tag}` });
+      dot.addEventListener("click", () => go(n));
+      slides.push({ el, stat, dot });
+      track.appendChild(el);
+      dots.appendChild(dot);
+      sync();
+      if (slides.length === 2) schedule();  // a second slide makes it a carousel
+    }
+
+    prev.addEventListener("click", () => go(idx - 1));
+    next.addEventListener("click", () => go(idx + 1));
+    pause.addEventListener("click", () => { userPaused = !userPaused; sync(); schedule(); });
+    root.addEventListener("mouseenter", () => { hover = true; schedule(); });
+    root.addEventListener("mouseleave", () => { hover = false; schedule(); });
+    root.addEventListener("focusin", () => { hover = true; schedule(); });
+    root.addEventListener("focusout", (e) => { if (!root.contains(e.relatedTarget)) { hover = false; schedule(); } });
+    root.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); go(idx - 1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); go(idx + 1); }
+    });
+    let x0 = null;
+    root.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") x0 = e.clientX; });
+    root.addEventListener("pointerup", (e) => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0;
+      x0 = null;
+      if (Math.abs(dx) > 45) go(idx + (dx < 0 ? 1 : -1));
+    });
+    // the first slide counts up when the carousel scrolls into view
+    root.addEventListener("carousel:shown", () => { shown = true; if (slides[idx]) startCount(slides[idx].stat); schedule(); });
+    return { el: root, add };
+  }
+
+  function weekHighlights(week, data, randomExpected) {
+    const s = data.summary;
+    const car = carousel("Lab highlights");
+    const topAcct = data.accounts[0];
+    car.add({
+      tag: "This week", kicker: `Scoring Monday ${fmtLongDate(week)}`,
+      stat: `${(s.expected_churners_in_list / randomExpected).toFixed(1)}×`, unit: "vs a random list",
+      text: `${num(s.expected_churners_in_list, 1)} expected churners in this week's ${s.k} calls, against ${num(randomExpected, 1)} on a random list of the same size.`,
+      href: topAcct ? `#/account/${topAcct.account_id}?w=${week}` : null,
+      cta: topAcct ? `Open the top account, ${topAcct.account_id}` : null,
+    });
+    // the other pages' headline results arrive in the background and join the rotation
+    Promise.allSettled([api("/api/models"), api("/api/experiment"), api("/api/monitoring")]).then(([m, e, mo]) => {
+      if (m.status === "fulfilled") {
+        const d = m.value, k = d.k;
+        const by = Object.fromEntries(d.models.map((x) => [x.model, x]));
+        const ops = Object.fromEntries((d.ops || []).map((o) => [o.model, o]));
+        const nWeeks = d.weekly.length / d.models.length;
+        if (ops.xgboost && ops.usage_drop_rule) {
+          car.add({
+            tag: "Model performance", kicker: `${nWeeks} held-out test weeks`,
+            stat: `${(ops.xgboost.voluntary_per_k / ops.usage_drop_rule.voluntary_per_k).toFixed(1)}×`, unit: "vs the current rule",
+            text: `XGBoost reaches ${num(ops.xgboost.voluntary_per_k, 1)} saveable churners per ${k} calls; the usage-drop rule the team uses today reaches ${num(ops.usage_drop_rule.voluntary_per_k, 1)}.`,
+            href: "#/models", cta: "See model performance",
+          });
+        } else if (by.xgboost && by.usage_drop_rule) {
+          car.add({
+            tag: "Model performance", kicker: `${nWeeks} held-out test weeks`,
+            stat: `${(by.xgboost.test.hits_at_k / by.usage_drop_rule.test.hits_at_k).toFixed(1)}×`, unit: "vs the current rule",
+            text: `XGBoost finds ${num(by.xgboost.test.hits_at_k, 1)} churners per ${k} calls; the usage-drop rule finds ${num(by.usage_drop_rule.test.hits_at_k, 1)}.`,
+            href: "#/models", cta: "See model performance",
+          });
+        }
+        const leak = d.leaky_demo || [];
+        const honest = leak.find((x) => x.feature_set === "honest features");
+        const leaky = leak.find((x) => x.feature_set !== "honest features");
+        if (honest && leaky) {
+          car.add({
+            tag: "Leakage audit", kicker: "Checked, not assumed",
+            stat: `${num(honest.test_precision_at_k, 2)} → ${num(leaky.test_precision_at_k, 2)}`, unit: `precision@${k}`,
+            text: `What three realistic leaky columns would do to the headline number. Features are rebuilt point-in-time and checked against production, so the honest figure is the one reported.`,
+            href: "#/models", cta: "See the audit",
+          });
+        }
+      }
+      if (e.status === "fulfilled") {
+        const d = e.value, econ = d.economics, itt = d.itt;
+        const [word, ...why] = String(d.decision.verdict || "").split(":");
+        car.add({
+          tag: "Retention experiment", kicker: "Simulated · pre-registered",
+          stat: money(econ.net_value_per_contact, 2), unit: "net per contact",
+          text: `Churn fell ${pp(itt.reduction)} (95% CI ${pp(itt.ci_low)} to ${pp(itt.ci_high)}) against a ${pp(econ.break_even_reduction)} break-even. Verdict: ${word.trim().toLowerCase()}${why.length ? ", " + why.join(":").trim() : "."}`,
+          href: "#/experiment", cta: "See the readout",
+        });
+      }
+      if (mo.status === "fulfilled") {
+        const d = mo.value, w = d.weeks, t = d.thresholds, k = d.k || 100;
+        const stable = w.filter((x) => x.status === "stable").length;
+        const maxPsi = Math.max(...w.map((x) => x.score_psi));
+        const realized = w.filter((x) => isNum(x.realized_precision_at_k));
+        const meanPrec = realized.reduce((a, x) => a + x.realized_precision_at_k, 0) / (realized.length || 1);
+        car.add({
+          tag: "Monitoring", kicker: `${w.length} weeks after training`,
+          stat: `${stable}`, unit: `of ${w.length} weeks stable`,
+          text: `Score drift peaked at PSI ${num(maxPsi, 3)}, ${maxPsi < t.watch ? "under" : "past"} the ${t.watch} watch line. Realized precision@${k} averaged ${pct(meanPrec, 1)} once labels closed.`,
+          href: "#/monitoring", cta: "See monitoring",
+        });
+      }
+    });
+    return car.el;
+  }
+
   /* Sortable table. columns: [{key,label,num,sort,render(row)->node|string}] */
   function dataTable(columns, rows, { onRow, rowLabel, initialSort } = {}) {
     let sortKey = initialSort ? initialSort.key : null;
@@ -291,7 +543,7 @@
         ? "Ranked by calibrated 30-day churn probability. This week's labels have closed, so the outcome column shows what happened. Select a row for the account's history."
         : "Ranked by calibrated 30-day churn probability. Reasons are the features that pushed this account's risk up the most (SHAP). Select a row for the account's history.",
       tableHolder);
-    return h("div", { class: "stack" }, filters, tiles, listCard);
+    return h("div", { class: "stack" }, weekHighlights(week, data, randomExpected), filters, tiles, listCard);
   }
 
   // ------------------------------------------------------------------ view: account
@@ -712,6 +964,7 @@
       const node = await routes[r.name](r);
       if (mine !== token) return;
       view.replaceChildren(node);
+      animateView(view);
       view.classList.remove("enter");
       void view.offsetWidth;  // restart the fade-in for each new page
       view.classList.add("enter");

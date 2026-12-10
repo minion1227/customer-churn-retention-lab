@@ -95,6 +95,7 @@
     const render = () => {
       const w = Math.max(280, Math.floor(el.clientWidth));
       if (w === lastW) return;
+      if (lastW) el.classList.add("redraw");  // a resize redraws without the entrance animation
       lastW = w;
       el.replaceChildren();
       draw(w);
@@ -186,11 +187,11 @@
           d += `${pen ? "L" : "M"}${sx(xs[i]).toFixed(1)},${sy(v.y).toFixed(1)}`;
           pen = true; last = i;
         });
-        svg("path", { class: "series-line", d, style: { stroke: s.color, opacity: s.dim ? 0.9 : 1 } }, root);
+        svg("path", { class: "series-line", d, pathLength: 1, style: { stroke: s.color, opacity: s.dim ? 0.9 : 1 } }, root);
         if (last !== null) {
-          svg("circle", { class: "dot", cx: sx(xs[last]), cy: sy(s.values[last].y), r: 4, style: { fill: s.color } }, root);
+          svg("circle", { class: "dot end-mark", cx: sx(xs[last]), cy: sy(s.values[last].y), r: 4, style: { fill: s.color } }, root);
           if (o.endLabel === si) {
-            svg("text", { class: "val-label", x: sx(xs[last]) + 9, y: sy(s.values[last].y) + 4, text: fmtY(s.values[last].y) }, root);
+            svg("text", { class: "val-label end-mark", x: sx(xs[last]) + 9, y: sy(s.values[last].y) + 4, text: fmtY(s.values[last].y) }, root);
           }
         }
       });
@@ -281,10 +282,11 @@
         const g = svg("g", { tabindex: 0, role: "listitem", "aria-label": `${r.label}: ${fmt(r.est)} (95% CI ${fmt(r.lo)} to ${fmt(r.hi)})` }, root);
         svg("text", { class: "row-label", x: 0, y: cy + 4, text: r.label }, g);
         const color = r.color || "var(--series-1)";
-        svg("line", { x1: sx(r.lo), x2: sx(r.hi), y1: cy, y2: cy, style: { stroke: color, strokeWidth: 2, strokeLinecap: "round" } }, g);
-        for (const v of [r.lo, r.hi]) svg("line", { x1: sx(v), x2: sx(v), y1: cy - 5, y2: cy + 5, style: { stroke: color, strokeWidth: 2, strokeLinecap: "round" } }, g);
-        const dot = svg("circle", { class: "dot", cx: sx(r.est), cy, r: 5.5, style: { fill: color } }, g);
-        svg("text", { class: "val-label", x: sx(r.hi) + 10, y: cy + 4, text: fmt(r.est) }, g);
+        const wh = svg("g", { class: "whisker", style: { transformOrigin: `${sx(r.est)}px ${cy}px`, animationDelay: `${i * 90}ms` } }, g);
+        svg("line", { x1: sx(r.lo), x2: sx(r.hi), y1: cy, y2: cy, style: { stroke: color, strokeWidth: 2, strokeLinecap: "round" } }, wh);
+        for (const v of [r.lo, r.hi]) svg("line", { x1: sx(v), x2: sx(v), y1: cy - 5, y2: cy + 5, style: { stroke: color, strokeWidth: 2, strokeLinecap: "round" } }, wh);
+        const dot = svg("circle", { class: "dot end-mark", cx: sx(r.est), cy, r: 5.5, style: { fill: color } }, g);
+        svg("text", { class: "val-label end-mark", x: sx(r.hi) + 10, y: cy + 4, text: fmt(r.est) }, g);
         const band = svg("rect", { class: "bar-hit", x: 0, y: cy - rowH / 2, width: W, height: rowH }, g);
         const rows = [{ color, value: fmt(r.est), label: "estimate" }, { value: `${fmt(r.lo)} to ${fmt(r.hi)}`, label: "95% CI" }, ...(r.tip || [])];
         const on = (e) => { dot.classList.add("mark-hover"); showTip(e && e.clientX !== undefined ? e : g.getBoundingClientRect(), r.label, rows); };
@@ -319,8 +321,8 @@
         const x1 = sx(r.value), x0 = m.l + 1;
         const rr = Math.min(4, Math.max(0, x1 - x0));
         const d = `M${x0},${y}H${x1 - rr}Q${x1},${y} ${x1},${y + rr}V${y + thick - rr}Q${x1},${y + thick} ${x1 - rr},${y + thick}H${x0}Z`;
-        const bar = svg("path", { d, style: { fill: r.color || "var(--series-1)" } }, g);
-        svg("text", { class: "val-label", x: x1 + 8, y: y + thick / 2 + 4, text: fmt(r.value) }, g);
+        const bar = svg("path", { class: "bar-h", d, style: { fill: r.color || "var(--series-1)", animationDelay: `${i * 110}ms` } }, g);
+        svg("text", { class: "val-label end-mark", x: x1 + 8, y: y + thick / 2 + 4, text: fmt(r.value) }, g);
         const band = svg("rect", { class: "bar-hit", x: 0, y: m.t + i * rowH, width: W, height: rowH }, g);
         const rows = [{ color: r.color || "var(--series-1)", value: fmt(r.value), label: o.valueLabel || "" }, ...(r.tip || [])];
         const on = (e) => { bar.classList.add("mark-hover"); showTip(e && e.clientX !== undefined ? e : g.getBoundingClientRect(), r.label, rows); };
@@ -368,7 +370,7 @@
         const rr = Math.min(4, Math.max(0, yb - yt), bw / 2);
         const d = `M${x},${yb}V${yt + rr}Q${x},${yt} ${x + rr},${yt}H${x + bw - rr}Q${x + bw},${yt} ${x + bw},${yt + rr}V${yb}Z`;
         const g = svg("g", { tabindex: 0, role: "listitem", "aria-label": `${fmtLongDate(v.x)}: ${fmt(v.y)}` }, root);
-        const col = svg("path", { d, style: { fill: o.color || "var(--series-1)" } }, g);
+        const col = svg("path", { class: "bar-v", d, style: { fill: o.color || "var(--series-1)", animationDelay: `${i * 18}ms` } }, g);
         const hitR = svg("rect", { class: "bar-hit", x: m.l + i * band, y: m.t, width: band, height: H - m.t - m.b }, g);
         const rows = [{ color: o.color || "var(--series-1)", value: fmt(v.y), label: o.label || "" }, ...(v.tip || [])];
         const on = (e) => { col.classList.add("mark-hover"); showTip(e && e.clientX !== undefined ? e : g.getBoundingClientRect(), fmtLongDate(v.x), rows); };
