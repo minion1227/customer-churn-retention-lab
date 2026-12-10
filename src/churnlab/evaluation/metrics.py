@@ -101,6 +101,52 @@ def paired_week_comparison(
     }
 
 
+def block_bootstrap_ci(
+    diff: np.ndarray, block_len: int, n_boot: int = 10_000, seed: int = 0, level: float = 0.95
+) -> tuple[float, float]:
+    """Circular moving-block bootstrap CI for the mean of a weekly series.
+
+    Adjacent Mondays share most of their accounts and their 30-day outcome windows overlap, so weekly
+    differences are serially correlated and an iid bootstrap over weeks can be too narrow. Resampling
+    runs of `block_len` contiguous weeks keeps that dependence. block_len = 1 is the iid bootstrap."""
+    d = np.asarray(diff, dtype=float)
+    n = len(d)
+    b = max(1, min(block_len, n))
+    n_blocks = -(-n // b)
+    rng = np.random.default_rng(seed)
+    starts = rng.integers(0, n, size=(n_boot, n_blocks))
+    idx = (starts[:, :, None] + np.arange(b)[None, None, :]) % n
+    means = d[idx.reshape(n_boot, -1)[:, :n]].mean(axis=1)
+    a = (1 - level) / 2
+    return float(np.quantile(means, a)), float(np.quantile(means, 1 - a))
+
+
+def paired_with_blocks(
+    weekly_a: pd.DataFrame,
+    weekly_b: pd.DataFrame,
+    metric: str = "hits_at_k",
+    block_lens=(1, 2, 4, 6),
+    n_boot: int = 10_000,
+    seed: int = 0,
+) -> dict:
+    """Paired weekly comparison plus how the CI moves when contiguous weeks are resampled together.
+    The reported interval is the widest one across block lengths (the conservative choice)."""
+    base = paired_week_comparison(weekly_a, weekly_b, metric, n_boot, seed)
+    a = weekly_a.set_index("scoring_date")[metric]
+    diff = (a - weekly_b.set_index("scoring_date")[metric].reindex(a.index)).to_numpy()
+    cis = {int(L): block_bootstrap_ci(diff, int(L), n_boot, seed) for L in block_lens}
+    lo, hi = min(c[0] for c in cis.values()), max(c[1] for c in cis.values())
+    lag1 = float(pd.Series(diff).autocorr(1)) if len(diff) > 2 else float("nan")
+    return {
+        **base,
+        "n_weeks": int(len(diff)),
+        "lag1_autocorr": lag1,
+        "block_ci": {str(L): list(c) for L, c in cis.items()},
+        "ci_low_conservative": lo,
+        "ci_high_conservative": hi,
+    }
+
+
 def calibration_summary(y: np.ndarray, p: np.ndarray, bins: int = 10) -> dict:
     y, p = np.asarray(y), np.asarray(p)
     q = pd.qcut(p, bins, labels=False, duplicates="drop")

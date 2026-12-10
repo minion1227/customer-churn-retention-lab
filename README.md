@@ -3,8 +3,8 @@
 **Who should a 100-call retention team phone each Monday, and does calling them pay for itself?**
 
 An end-to-end churn program for a fictional B2B subscription-software company: point-in-time SQL
-snapshots, a capacity-aware model comparison with leakage audits, a pre-registered randomized retention
-experiment with cost per cancellation prevented, and the serving, orchestration and monitoring pieces
+snapshots, a capacity-aware model comparison on the list the team would actually call, leakage audits, a
+pre-registered randomized retention experiment judged on profit, and the serving and monitoring pieces
 needed to run it weekly.
 
 > **Live demo:** [minion1227.github.io/customer-churn-retention-lab](https://minion1227.github.io/customer-churn-retention-lab/),
@@ -14,60 +14,111 @@ needed to run it weekly.
 > ([`src/churnlab/data/synthetic.py`](src/churnlab/data/synthetic.py)): 52k accounts over 3.4 years,
 > 19M rows, with seasonality, a price increase, failed-payment retries, annual renewals and hidden churn
 > drivers. Experiment outcomes are **simulated** with a known true effect. The numbers demonstrate the
-> method; they say nothing about real customers. A [KKBox adapter](#running-it-on-real-data-kkbox) runs
-> the same pipeline on public subscription data.
+> method; they say nothing about real customers.
+
+## Three facts first
+
+1. **In a synthetic ranking backtest, the model's call list holds 19.5 future voluntary churners per 100
+   call slots, against 9.4 for the tuned rule the team uses today.** Accounts whose renewal charge is
+   already failing go to billing for both lists. These are churners *on the list*, not customers reached
+   or saved.
+2. **The simulated outreach trial did not clear profitability.** Churn among accounts assigned to outreach fell
+   3.6 pp, but net value per account is $6.38 with a 95% interval from −$7.64 to $20.40, so the pre-registered
+   rule says **iterate**, not scale. At this capacity the trial could only have confirmed profit for an
+   effect of about 5 pp or more.
+3. **Real-data validation is pending.** The KKBox adapter is tested on hand-built records only; the
+   benchmark protocol is fixed in [`docs/real_data_validation.md`](docs/real_data_validation.md) and no
+   real-data number is claimed anywhere.
+
+### Would I give the retention team this list next Monday?
+
+**Yes, as a replacement for the rule, not as proof that calling works.** The list held about twice as many
+future voluntary churners as the rule on average, and more in every one of 13 test weeks and all 30 later
+weeks that no model was fitted on, so it is the better way to fill the calls the team already makes. **Before funding
+more calls** I would want: (1) the same backtest on real data (the KKBox protocol, then the company's own
+history); (2) a randomized comparison of the model list against the rule at equal capacity, because a list
+with more churners can still contain fewer people a call can help; and (3) an experiment sized for the
+profit rule, or a better-targeted intervention (uplift), since an effect near the 2.5 pp break-even will
+almost always read out as *iterate*. Designs for (2) and (3) are in
+[`docs/experiment_design.md`](docs/experiment_design.md#next-experiments-designed-not-run).
 
 ---
 
-## Results at a glance
+## Results
 
-**1. The model list finds 2x as many saveable churners as the current rule.** Measured on 13 held-out test
-Mondays, each with a top-100 list:
+### 1. Ranking backtest: the list the team would actually call
 
-| | churners per 100 calls | **voluntary churners per 100 calls**¹ | PR-AUC | ROC-AUC |
+Every candidate is tuned, selected and compared under the same eligibility: each Monday the top 100 of
+the accounts **not** in dunning, and a hit is a **voluntary** churner in the next 30 days. The family is
+chosen on validation weeks; test weeks are scored once; the 30 experiment-period weeks are a forward check
+by the frozen models.
+
+| Future voluntary churners per 100 call slots | validation (selection) | test (13 summer Mondays) | forward (30 later Mondays) | raw list, any churn incl. dunning¹ |
 |---|---:|---:|---:|---:|
-| Random list | 2.1 | – | 0.021 | 0.50 |
-| Usage-drop rule (best of 4 variants, tuned like the models) | 9.6 | 9.4 | 0.045 | 0.65 |
-| Logistic regression | 21.5 | 11.0 | 0.084 | 0.75 |
-| Decision tree / random forest / PyTorch MLP | 32.6 / 31.8 / 31.0 | | 0.093 / 0.127 / 0.125 | 0.76 / 0.80 / 0.80 |
-| **XGBoost (production, beta-calibrated)** | **33.3** | **19.4** | **0.130** | **0.80** |
+| Usage-drop rule (best of 4 variants, tuned like the models) | 9.1 | 9.4 | 9.1 | 9.6 |
+| Logistic regression | 9.5 | 10.5 | 10.5 | 21.5 |
+| Decision tree (depth-limited) | 12.8 | 10.1 | 13.3 | 32.6 |
+| MLP (PyTorch) | 17.9 | 17.9 | 19.8 | 31.0 |
+| Random forest | 18.1 | 17.2 | 20.2 | 31.8 |
+| **XGBoost (selected)** | **20.5** | **19.5** | **21.4** | 33.4 |
 
-¹ *Accounts whose renewal charge is already failing are easy to predict but are a billing problem, not a
-call, so the operational list routes them to the dunning workflow. On the raw list, 313 of XGBoost's 433
-catches were failing cards. This column is the number the retention team would actually feel.*
+¹ *For reference only. 297 of XGBoost's 434 raw test hits were involuntary: failing renewal charges a
+call cannot fix. The raw number made the decision tree look almost as good as XGBoost; on the callable list
+it barely beats the rule.*
 
-XGBoost beat the rule by **+23.7 churners per week** (paired bootstrap 95% CI +21.6 to +25.8) in 13 of 13
-weeks, and beat logistic regression by +11.8 (CI +9.9 to +13.8).
-→ [`reports/evaluation_report.md`](reports/evaluation_report.md)
+**XGBoost vs the rule: +10.1 voluntary churners per week** (95% CI +8.1 to +12.0), better in 13 of 13 test
+weeks; **+12.3** (CI +10.6 to +14.2) in 30 of 30 forward weeks. Against the runner-up random forest:
++1.5 per week over all 43 weeks (CI +0.6 to +2.4). Intervals are the widest of an iid bootstrap and
+circular block bootstraps over 2, 4 and 6 contiguous weeks, because adjacent Mondays share accounts and
+overlapping outcome windows. → [`reports/evaluation_report.md`](reports/evaluation_report.md)
 
-![Hits per 100 calls by test Monday](reports/figures/weekly_precision_at_100.png)
+### 2. Leakage is checked, not assumed
 
-**2. Leakage is checked, not assumed.** Features rebuilt from a world with every post-Monday event
-deleted match production exactly on 3 of 3 test Mondays. Train, validation and test blocks are separated
-by 35 days, more than the 30-day label window. A planted-leak demo shows what leakage looks like:
-precision@100 jumps from 0.33 to **0.67** and ROC-AUC from 0.80 to **0.96**. The single-feature AUC screen
-flagged **none** of the three leaks, which is why recomputation is the primary guard.
+Features rebuilt from a world with every post-Monday event deleted match production exactly on 3 of 3 test
+Mondays. Blocks are separated by 35 days, more than the 30-day label window. A planted-leak demo shows what
+leakage looks like: raw precision@100 jumps from 0.33 to **0.67** and ROC-AUC from 0.80 to **0.96**. The
+single-feature AUC screen flagged **none** of the three leaks, which is why recomputation is the primary guard.
 
-**3. The retention experiment says *iterate*, not *scale*.** A 30-week account-level randomized test
-with sticky hash assignment, capacity-exact at 100 contacts per week:
+### 3. The retention experiment says *iterate*, and was never likely to say *scale*
+
+A 30-week account-level randomized test with sticky hash assignment, capacity-exact at 100 contacts per week:
 
 | | |
 |---|---|
-| Design | threshold 10% (chosen by a pre-launch dry run), baseline 13.9%, MDE 3 pp, **1,883 per arm** for 80% power |
-| Enrolled | 2,094 treatment / 2,080 control (SRM p = 0.83) |
-| ITT churn reduction | **1.6 pp** (Newcombe 95% CI −0.5 to 3.7, p = 0.13), Lin-adjusted 1.5 pp; per reached account 2.5 pp |
-| Cost per cancellation prevented | **$922** (bootstrap CI $402 to unbounded) vs $600 value per save |
-| Net value per contact | **−$5.24** (CI −$17.84 to +$7.37) → decision **ITERATE** |
-| Where it works | highest-risk third: 3.4 pp reduction, CI −0.8 to 7.5 (exploratory); simulator truth: onboarding and low-engagement churners are saveable, budget and failed-payment churners are not |
+| Design | threshold 10% (pre-launch dry run), baseline 13.6%, minimum worthwhile effect 3 pp, **1,856 per arm** for 80% power *against zero* |
+| Enrolled | 1,787 treatment / 1,777 control, **below the 1,856 required** (the pool thinned over winter). Per-week counts match the hash design in 30 of 30 weeks; one assignment and one outcome per account; within-week permutation test: largest standardized covariate difference 0.07 (risk score, p = 0.04, one of five checks), corrected by the Lin adjustment |
+| ITT churn reduction | **3.6 pp** (Newcombe 95% CI 1.2 to 5.9, p = 0.003); Lin-adjusted 3.1 pp; per reached account 5.5 pp |
+| Cost per cancellation prevented | **$421** (bootstrap CI $254 to $1,192) vs $600 value per save; $15 charged per assigned account (one outreach attempt) |
+| Net value per assigned account | **$6.38** (CI −$7.64 to $20.40) → decision **ITERATE** |
+| Guardrails | assignment reconciled; complaint rate **not measured** (the synthetic world has no complaint outcome) |
 
-The simulated true effect is 2.7 pp, just above break-even; with 2,094 treated the test had about 67%
-power to call it, and it did not. The analysis is validated by Monte Carlo over 300 redraws: bias ≈ 0,
-94.3% CI coverage. A peeking simulation over 1,000 null runs shows stopping at the first weekly p < 0.05
-declares a false win 23% of the time, against 6.9% (±1.4 pp simulation error) for the single readout.
-→ [`reports/experiment_report.md`](reports/experiment_report.md) ·
+**Power for the decision, not just for significance.** The design's 80% power is for showing an effect
+differs from zero. The rule needs the lower bound above the 2.5 pp break-even. Simulating 20,000 trials at
+the achieved sample size: at a true 3 pp effect the rule says SCALE **7%** of the time; at 5 pp,
+66%; at 6 pp, 93%. 80% P(scale) at 3 pp would need ~66,879 accounts per arm. The simulator's true effect
+was 3.0 pp, and redrawing the trial 300 times gave SCALE 6% of the time: *iterate* was the expected
+answer. → [`reports/experiment_report.md`](reports/experiment_report.md) ·
 [pre-registration](docs/experiment_design.md)
 
-![Experiment effect vs break-even](reports/figures/experiment_effect.png)
+![Decision-rule power](reports/figures/experiment_decision_power.png)
+
+A peeking simulation over 1,000 null runs shows stopping at the first weekly p < 0.05 declares a false win
+22% of the time, against 5.2% for the single readout. An R script cross-checks the ITT estimate,
+interval and sample size.
+
+### 4. What each date block is used for
+
+| Block | Mondays | Used for |
+|---|---|---|
+| train | 2023-03-06 to 2024-12-30 (96) | fit models |
+| validation | 2025-02-03 to 2025-04-28 (13) | tune hyperparameters, choose the rule variant and the model family |
+| test | 2025-06-02 to 2025-08-25 (13) | **ranking backtest**, reported once. It *also* fits the calibrator and the experiment's dry run, so it is not out-of-sample for probabilities or the experiment plan |
+| experiment | 2025-09-29 to 2026-04-20 (30) | frozen-model forward check of ranking and calibration; simulated experiment |
+
+On the experiment weeks the calibrated model expected 18.4 churners per week on the call list and 21.5
+occurred (ratio 1.17): a seasonal level shift. Near the 10% enrollment threshold, actual vs predicted
+churn was 1.13, 1.17, 1.14, 1.22 across the four 2.5-point score bands from 5% to 15%. Ranking is unaffected; `churnlab monitor` flags recalibration when the 4-week ratio
+leaves 0.8–1.25.
 
 ---
 
@@ -102,8 +153,8 @@ flowchart LR
     A -->|DuckDB SQL<br/>ASOF joins, events < Monday 00:00| S[Weekly snapshots<br/>account x Monday<br/>3.2M rows · 30 features]
     S -->|pandera contracts| V{valid?}
     V --> T[Temporal blocks<br/>train · val · test · experiment<br/>35-day gaps]
-    T --> M[Rule vs LR vs tree vs RF<br/>vs XGBoost vs PyTorch MLP<br/>tuned on val by precision@100]
-    M --> E[Evaluation report<br/>paired bootstrap · segments<br/>SHAP case files · leakage audit]
+    T --> M[Rule vs LR vs tree vs RF<br/>vs XGBoost vs PyTorch MLP<br/>tuned on val by voluntary<br/>hits in the callable top 100]
+    M --> E[Evaluation report<br/>block bootstrap · segments<br/>SHAP case files · leakage audit]
     M --> P[Production model<br/>XGBoost + beta calibration]
     P --> L[Monday top-100 list<br/>+ SHAP reason codes<br/>dunning routed to billing]
     P --> X[Experiment<br/>dry run · hash assignment<br/>ITT · economics · decision]
@@ -120,12 +171,82 @@ flowchart LR
 | **One row per (account, Monday)**, features from events strictly before Monday 00:00 | Matches how the list is used; `ASOF` joins make "as of" explicit in SQL ([`sql/04_features.sql`](sql/04_features.sql)) |
 | **Label = paid subscription ends in [t, t+30)**, population = active and no pending cancel at t | The cancel click is not churn; a pending cancel is already known and not worth a model |
 | **Temporal blocks with gaps > horizon**, test scored once | Random splits leak the future; adjacent blocks share open label windows |
-| **Precision@100 per week, averaged over weeks** | The team has 100 calls, not a threshold; a random list's PR-AUC is the base rate (2.1%), not 0.5 |
+| **Voluntary churners per 100 call slots, per week, averaged over weeks** | The team has 100 calls, not a threshold; a random list's PR-AUC is the base rate (2.1%), not 0.5 |
 | **The rule gets a tuning budget too** | Beating a straw man proves nothing; 4 rule variants were tuned on validation |
-| **Dunning accounts routed out of the call list** | They inflate model precision but need a billing fix, not outreach |
+| **Dunning accounts routed out *before* tuning and selection** | Failing renewal charges inflate raw precision but need a billing fix, not a call; selecting on the raw list would reward the wrong skill |
+| **Block bootstrap over contiguous weeks** | Adjacent Mondays share accounts and overlapping 30-day windows, so weeks are not independent draws |
 | **Experiment eligibility by threshold, chosen in a dry run** | A never-re-enrolled pool depletes; a top-N cut alone would starve enrollment and shift the baseline |
-| **Decide on net value per contact, not p-value** | Break-even is 2.5 pp at $15/contact and $600/save: an effect can be "significant" and still lose money, or real (2.7 pp here) and still unproven |
+| **Decide on net value per assigned account, not p-value** | Break-even is 2.5 pp at $15 per outreach attempt and $600 per save: an effect can be significant (p = 0.003 here) and still not proven profitable. Power is simulated for that rule, not just against zero |
 | **Calibrate for the top of the list** | Platt scaling on probabilities halved the 90th-99.5th percentile and overstated the top 0.1%; the calibrator is now chosen by a pre-set rule on call-list expected counts, and monitored weekly |
+
+## Quickstart
+
+```bash
+uv sync --all-extras          # Python 3.12, pinned by uv.lock
+make all                      # generate → snapshots → train → evaluate → score → experiment → monitor → dashboards → llm
+make test                     # 63 tests
+make notebooks                # execute the three notebooks
+```
+
+Without `make` (e.g. on Windows), run the CLI stages directly:
+
+```bash
+uv run churnlab generate && uv run churnlab snapshots && uv run churnlab train
+uv run churnlab evaluate && uv run churnlab score && uv run churnlab experiment
+uv run churnlab --help        # all commands
+```
+
+The full run took 36 minutes on a laptop. For a version that runs in a few minutes on 700 accounts, run
+every command with `--config configs/sample.yaml`; that is the configuration CI uses.
+
+**Services.** `make api` serves the dashboard at `/` and the REST API on :8000 (`/lists/latest`, `/accounts/{id}`, `POST /score`,
+`/experiment/assignment/{id}`). `make compose-up` starts Postgres, Redis, MongoDB, the API and Airflow.
+[`docs/deploy_aws.md`](docs/deploy_aws.md) maps the same containers onto ECR, EKS (the [`k8s/`](k8s/)
+manifests), RDS, ElastiCache and S3.
+
+**LLM features.** These run offline by default, using TF-IDF+SVD embeddings and template briefs. Set
+`OPENAI_API_KEY` to switch to OpenAI chat and embeddings through LangChain.
+`uv run churnlab ask "how do I handle a price objection?"` queries the playbook.
+
+## Running it on real data (KKBox)
+
+The KKBox WSDM Cup 2018 data has dated transactions, cancellations and daily listening logs. Kaggle's
+rules forbid redistributing it, so it is never committed.
+
+```bash
+kaggle competitions download -c kkbox-churn-prediction-challenge -p data/raw/kkbox   # accept rules first
+uv run python -m churnlab.data.kkbox --kk-dir data/raw/kkbox     # DuckDB scans the raw logs, or:
+spark-submit spark/kkbox_daily_activity.py --logs data/raw/kkbox --out data/raw/kkbox_spark     --first-monday 2015-03-02 --last-monday 2017-01-30            # pre-aggregate 392M log rows with PySpark
+uv run python -m churnlab.data.kkbox --kk-dir data/raw/kkbox --spark-dir data/raw/kkbox_spark
+CHURNLAB_CONFIG=configs/kkbox.yaml uv run churnlab snapshots   # then train / evaluate as usual
+```
+
+The adapter maps KKBox's churn definition (no renewal within 30 days of expiry) onto the same schema, with
+a 30-day grace period added to the label lag. KKBox has no support tickets or failed charges, so those
+features are constant there, and KKBox does not record why a member left, so the operational label falls
+back to any churn. The adapter is tested on hand-written records, for both the raw-log and the Spark path.
+**The full dataset has not been run.** The benchmark protocol (cohort dates, eligibility, label, feature
+availability, weekly prevalence, baseline, top-k, failure analysis) is fixed in advance in
+[`docs/real_data_validation.md`](docs/real_data_validation.md).
+
+## Monitoring
+
+Each Monday, PSI is computed for the score and key inputs against training, and realized precision@100
+once labels close. Across 43 post-training weeks, score PSI stayed below 0.04 and realized precision held
+at 0.26–0.45. Six January–February weeks are flagged **watch** for a post-holiday `usage_change` shift.
+Tenure drifts by construction as the base ages, so it is reported but not alerted on: an alert that fires
+every week gets ignored.
+
+## What the LLM layer adds, and what it doesn't
+
+* **Call briefs.** Each list account gets a short brief generated from its facts and SHAP reasons. Every
+  brief is checked automatically for required sections, length, and **numbers that do not appear in the
+  facts** (20/20 pass offline). Briefs are stored in MongoDB, or JSONL as a fallback.
+* **Playbook RAG.** A Chroma index over the retention playbook and resolved tickets, scored on 12
+  labeled questions: hit rate@4 0.92, top-1 accuracy 0.83, MRR 0.86 with offline embeddings.
+* **Ticket-text features do not help here.** Adding text topics moves raw precision@100 from 0.334 to 0.336.
+  The synthetic ticket text is generated from the ticket category, which the model already sees. On
+  real tickets, the same ablation is the test to run before shipping text features.
 
 ## Hosted demo (GitHub Pages)
 
@@ -170,74 +291,8 @@ spark/                     PySpark job that pre-aggregates KKBox's 30 GB listeni
 R/                         independent R cross-check of the experiment analysis
 dashboards/                Tableau / Power BI extracts and layout
 demo/bundle/               data bundle the hosted demo (GitHub Pages) is built from
-tests/                     53 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
+tests/                     63 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
 ```
-
-## Quickstart
-
-```bash
-uv sync --all-extras          # Python 3.12, pinned by uv.lock
-make all                      # generate → snapshots → train → evaluate → score → experiment → monitor → dashboards → llm
-make test                     # 53 tests
-make notebooks                # execute the three notebooks
-```
-
-Without `make` (e.g. on Windows), run the CLI stages directly:
-
-```bash
-uv run churnlab generate && uv run churnlab snapshots && uv run churnlab train
-uv run churnlab evaluate && uv run churnlab score && uv run churnlab experiment
-uv run churnlab --help        # all commands
-```
-
-The full run took 36 minutes on a laptop. For a version that runs in a few minutes on 700 accounts, run
-every command with `--config configs/sample.yaml`; that is the configuration CI uses.
-
-**Services.** `make api` serves the dashboard at `/` and the REST API on :8000 (`/lists/latest`, `/accounts/{id}`, `POST /score`,
-`/experiment/assignment/{id}`). `make compose-up` starts Postgres, Redis, MongoDB, the API and Airflow.
-[`docs/deploy_aws.md`](docs/deploy_aws.md) maps the same containers onto ECR, EKS (the [`k8s/`](k8s/)
-manifests), RDS, ElastiCache and S3.
-
-**LLM features.** These run offline by default, using TF-IDF+SVD embeddings and template briefs. Set
-`OPENAI_API_KEY` to switch to OpenAI chat and embeddings through LangChain.
-`uv run churnlab ask "how do I handle a price objection?"` queries the playbook.
-
-## Running it on real data (KKBox)
-
-The KKBox WSDM Cup 2018 data has dated transactions, cancellations and daily listening logs. Kaggle's
-rules forbid redistributing it, so it is never committed.
-
-```bash
-kaggle competitions download -c kkbox-churn-prediction-challenge -p data/raw/kkbox   # accept rules first
-uv run python -m churnlab.data.kkbox --kk-dir data/raw/kkbox     # DuckDB scans the raw logs, or:
-spark-submit spark/kkbox_daily_activity.py --logs data/raw/kkbox --out data/raw/kkbox_spark     --first-monday 2015-03-02 --last-monday 2017-01-30            # pre-aggregate 392M log rows with PySpark
-uv run python -m churnlab.data.kkbox --kk-dir data/raw/kkbox --spark-dir data/raw/kkbox_spark
-CHURNLAB_CONFIG=configs/kkbox.yaml uv run churnlab snapshots   # then train / evaluate as usual
-```
-
-The adapter maps KKBox's churn definition (no renewal within 30 days of expiry) onto the same schema, with
-a 30-day grace period added to the label lag. KKBox has no support tickets or failed charges, so those
-features are constant there. The adapter is tested on hand-written records, for both the raw-log and the
-Spark path; the full dataset was not run for this README.
-
-## What the LLM layer adds, and what it doesn't
-
-* **Call briefs.** Each list account gets a short brief generated from its facts and SHAP reasons. Every
-  brief is checked automatically for required sections, length, and **numbers that do not appear in the
-  facts** (20/20 pass offline). Briefs are stored in MongoDB, or JSONL as a fallback.
-* **Playbook RAG.** A Chroma index over the retention playbook and resolved tickets, scored on 12
-  labeled questions: hit rate@4 0.92, top-1 accuracy 0.83, MRR 0.86 with offline embeddings.
-* **Ticket-text features do not help here.** Adding text topics moves precision@100 from 0.333 to 0.335.
-  The synthetic ticket text is generated from the ticket category, which the model already sees. On
-  real tickets, the same ablation is the test to run before shipping text features.
-
-## Monitoring
-
-Each Monday, PSI is computed for the score and key inputs against training, and realized precision@100
-once labels close. Across 43 post-training weeks, score PSI stayed below 0.04 and realized precision held
-at 0.28–0.43. Six January–February weeks are flagged **watch** for a post-holiday `usage_change` shift.
-Tenure drifts by construction as the base ages, so it is reported but not alerted on: an alert that fires
-every week gets ignored.
 
 ## Limitations
 
@@ -246,15 +301,22 @@ every week gets ignored.
   absolute numbers are not evidence. KKBox is the path to real-data numbers.
 * **Simulated experiment.** The treatment effect is assumed by design. It shows that the analysis recovers
   a known effect, not that outreach works.
-* **Enrollment fell short of plan.** The never-re-enrolled pool thinned over winter, while the dry run
-  had replayed summer weeks. Enrollment was 2,094 against 2,970 planned and still cleared the 1,883
-  required. A full-year dry run would have caught this.
+* **Enrollment fell short of plan, and the plan powered the wrong test.** The never-re-enrolled pool
+  thinned over winter, while the dry run had replayed summer weeks: 1,787 treated against 2,781 planned
+  and 1,856 required. And 1,856 per arm was sized for significance against zero; the profit rule would
+  have needed far more (see the decision-power table). A full-year dry run and a rule-based power
+  calculation are the fixes.
 * **Calibration drifts by season.** The calibrator was fitted on summer weeks. On the winter experiment
-  weeks the call list held 21.7 churners per week against 18.6 expected (actual/expected 1.17). Ranking is
+  weeks the call list held 21.5 churners per week against 18.4 expected (actual/expected 1.17), and
+  the same ~15% under-prediction holds near the 10% enrollment threshold. Ranking is
   unaffected, but expected-saves planning runs ~15% low. `churnlab monitor` flags recalibration when the
   4-week ratio leaves 0.8–1.25; it did so in April 2026.
-* **Risk ≠ saveable.** The list ranks by risk. Targeting by expected *uplift* (T-learner or causal forest
-  on this experiment's randomized data) is the natural next step.
+* **Risk ≠ responsive.** The list ranks by risk, and the highest-risk customers are not necessarily the
+  ones a call can help (Ascarza 2018). Targeting by expected *uplift* (T-learner or causal forest trained
+  on this experiment's randomized data, evaluated on fresh randomized cohorts, without the simulator's
+  hidden churn drivers) is the natural next step.
+* **No complaint guardrail.** The pre-registration lists complaint rate as a guardrail, but the synthetic
+  world has no complaint outcome, so it is reported as unmeasured.
 * **Not run locally.** Docker Compose, Airflow, Kubernetes, the Spark job and the R script are written and
   linted but were not executed end-to-end in the development environment. CI is set up to run the R
   cross-check and the API contract tests.
@@ -269,7 +331,7 @@ every week gets ignored.
 | Hyperparameter tuning, temporal CV | random search on validation weeks; blocked temporal splits with label-window gaps |
 | Clustering | k-means behavioural segments in error analysis |
 | Evaluation | precision/recall/F1@k, lift, PR-AUC, ROC-AUC, Brier/calibration, RMSE/MAE/coverage in Monte Carlo |
-| Hypothesis testing, A/B testing, probability | power/MDE, Newcombe CI, Lin regression adjustment, CACE, Bayesian check, SRM, peeking simulation |
+| Hypothesis testing, A/B testing, probability | power/MDE and power for the decision rule, Newcombe CI, Lin regression adjustment, CACE, Bayesian check, assignment reconciliation, within-week permutation test, peeking simulation, block bootstrap |
 | Time series | weekly snapshots, AR(1) engagement in the generator, seasonality, PSI drift over time |
 | LLM apps, RAG, embeddings, vector DB, prompt engineering | OpenAI via LangChain, Chroma, offline LSA fallback, brief prompts with guardrails |
 | LLM / retrieval evaluation | faithfulness, section and length checks; hit rate@k, MRR, semantic relevance, latency |
@@ -288,6 +350,7 @@ every week gets ignored.
 * Ascarza, E. (2018). Retention Futility: Targeting High-Risk Customers Might Be Ineffective. *JMR* 55(1).
 * Lin, W. (2013). Agnostic notes on regression adjustments to experimental data. *Annals of Applied Statistics* 7(1).
 * Newcombe, R. G. (1998). Interval estimation for the difference between independent proportions. *Statistics in Medicine* 17(8).
+* Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. *Annals of Statistics* 17(3).
 * Kohavi, R., Tang, D., Xu, Y. (2020). *Trustworthy Online Controlled Experiments.* Cambridge University Press.
 * Mitchell, M. et al. (2019). Model Cards for Model Reporting. *FAT\**.
 * KKBox WSDM Cup 2018 churn prediction challenge (Kaggle).

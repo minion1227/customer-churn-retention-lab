@@ -15,8 +15,8 @@ from fastapi import APIRouter, HTTPException
 
 from churnlab.api.params import ListSize
 from churnlab.evaluation.explain import shap_reasons
-from churnlab.evaluation.metrics import summarize, weekly_metrics
 from churnlab.models.features import FEATURES
+from churnlab.plots import LABELS as REPORT_LABELS
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
@@ -198,21 +198,46 @@ def _models_payload() -> dict:
     k = cfg.capacity
     comp = _read_json(p.models / "model_comparison.json")
     weekly = pd.read_csv(p.models / "test_weekly_metrics.csv")
-    scores = pd.read_parquet(p.models / "test_scores.parquet")
     ev_path = p.metrics / "evaluation_summary.json"
     ev = json.load(open(ev_path, encoding="utf-8")) if ev_path.exists() else {}
 
-    # the operational list (dunning routed to billing) needs in_dunning; older artifacts lack it
+    # the operational list (dunning routed to billing, hit = voluntary churner): the selection basis
+    op = ev.get("operational", {})
+    pairs = {(r["model"], r["period"]): r for r in op.get("paired_vs_rule", [])}
     ops = []
-    if "in_dunning" in scores:
-        ops_df = scores[scores["in_dunning"] == 0].assign(
-            voluntary=lambda d: (d["churn_type"] == "voluntary").astype(int)
+    for m, d in comp.items():
+        if "test_ops" not in d:
+            continue
+        lab = MODEL_LABELS.get(m, m)
+        # the evaluation summary names models with the report's labels (churnlab.plots.LABELS)
+        rep_lab = REPORT_LABELS.get(m, lab)
+        t, f = pairs.get((rep_lab, "test"), {}), pairs.get((rep_lab, "forward"), {})
+        ops.append(
+            {
+                "model": m,
+                "label": lab,
+                "val_per_k": d["val_ops"]["hits_at_k"],
+                "voluntary_per_k": d["test_ops"]["hits_at_k"],
+                "forward_per_k": d["forward_ops"]["hits_at_k"],
+                "pr_auc": d["test_ops"]["pr_auc"],
+                "raw_hits_per_k": d["test"]["hits_at_k"],
+                "vs_rule": t.get("extra voluntary / week vs rule"),
+                "vs_rule_lo": t.get("block CI low"),
+                "vs_rule_hi": t.get("block CI high"),
+                "vs_rule_weeks_better": t.get("weeks better"),
+                "forward_vs_rule": f.get("extra voluntary / week vs rule"),
+                "forward_vs_rule_lo": f.get("block CI low"),
+                "forward_vs_rule_hi": f.get("block CI high"),
+                "forward_weeks_better": f.get("weeks better"),
+                "forward_weeks": f.get("weeks"),
+            }
         )
-        for m in ["usage_drop_rule", "logistic_regression", "random_forest", "xgboost"]:
-            if f"score_{m}" not in ops_df:
-                continue
-            s = summarize(weekly_metrics(ops_df, f"score_{m}", k, label_col="voluntary"))
-            ops.append({"model": m, "label": MODEL_LABELS[m], "voluntary_per_k": s["hits_at_k"]})
+    ops_weekly_path = p.models / "weekly_ops_metrics.csv"
+    ops_weekly = []
+    if ops_weekly_path.exists():
+        ow = pd.read_csv(ops_weekly_path)
+        ow["week"] = ow["scoring_date"].astype(str).str[:10]
+        ops_weekly = _records(ow[["model", "period", "week", "hits_at_k", "n_churners"]])
 
     models = [
         {
@@ -233,6 +258,12 @@ def _models_payload() -> dict:
                 weekly[["model", "week", "hits_at_k", "precision_at_k", "n_churners", "base_rate"]]
             ),
             "ops": ops,
+            "ops_weekly": ops_weekly,
+            "selected": op.get("selected_on_validation"),
+            "runner_up": op.get("runner_up_on_validation"),
+            "selected_vs_runner_up": op.get("selected_vs_runner_up"),
+            "raw_list_involuntary": op.get("raw_list_involuntary"),
+            "date_roles": ev.get("date_roles", []),
             "paired_vs_rule": ev.get("paired_vs_rule", []),
             "xgb_vs_logistic": ev.get("xgb_vs_logistic"),
             "point_in_time": ev.get("point_in_time", []),
@@ -273,6 +304,14 @@ def _experiment_payload() -> dict:
         "risk_threshold",
         "dry_run",
         "srm",
+        "assignment_check",
+        "permutation",
+        "decision_power",
+        "decision_power_planned_n",
+        "observed_treated_per_week",
+        "guardrails",
+        "calibration_near_threshold",
+        "calibration",
         "itt",
         "adjusted",
         "cace",

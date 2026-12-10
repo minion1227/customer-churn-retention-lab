@@ -5,7 +5,8 @@ Metrics come from `reports/metrics/model_comparison.json`; `make all` regenerate
 
 ## Model details
 * **Type:** XGBoost gradient-boosted trees (hyperparameters tuned on validation weeks by mean weekly
-  precision@100), with a beta calibrator (Kull et al. 2017) fitted on the most recent closed weeks.
+  **voluntary churners in the callable top 100**: accounts in dunning excluded, the same eligibility and
+  target for every candidate), with a beta calibrator (Kull et al. 2017) fitted on the most recent closed weeks.
   The calibrator is chosen by a rule fixed in advance: rank-preserving methods only, within 1% of the
   best log loss, then the smallest weekly error in expected churners on the 100-call list. Compared against a usage-drop
   rule, logistic regression, a depth-limited decision tree, a random forest and a PyTorch MLP.
@@ -30,33 +31,53 @@ Performance is reported by tenure bucket, plan, industry, churn type (voluntary 
 behavioural cluster, because the retention team's actions differ across these groups.
 
 ## Metrics
-* **Primary:** precision@100 (hits per 100 calls), per scoring Monday, averaged over 13 test Mondays.
+* **Primary:** future voluntary churners per 100 call slots on the callable list (accounts in dunning go
+  to billing), per scoring Monday, averaged over Mondays. This counts churners *on the list*; it is not
+  customers reached or saved.
 * **Secondary:** recall@100 (bounded by 100 / weekly churners), lift@100, PR-AUC, ROC-AUC, F1@100,
   Brier score and calibration error for the production model.
-* **Uncertainty:** paired bootstrap over weeks for the difference against the usage-drop rule; sign test
-  on weekly wins.
+* **Uncertainty:** paired weekly difference against the usage-drop rule with an iid bootstrap and a
+  circular block bootstrap over 2, 4 and 6 contiguous weeks (adjacent Mondays share accounts and
+  overlapping outcome windows); the widest interval is reported. Sign test on weekly wins.
 
-## Results (synthetic reference run, 13 test Mondays, 2025-06-02 to 2025-08-25)
+## Date blocks and what each is used for
 
-| | hits per 100 calls | voluntary churners per 100 calls (dunning routed to billing) | PR-AUC | ROC-AUC |
-|---|---:|---:|---:|---:|
-| Random list | 2.1 | | 0.021 | 0.50 |
-| Usage-drop rule (best of 4 variants on validation) | 9.6 | 9.4 | 0.045 | 0.65 |
-| Logistic regression | 21.5 | 11.0 | 0.084 | 0.75 |
-| **XGBoost (production)** | **33.3** | **19.4** | **0.130** | **0.80** |
+| Block | Mondays | Used for |
+|---|---|---|
+| train | 2023-03-06 to 2024-12-30 (96) | fit model parameters |
+| validation | 2025-02-03 to 2025-04-28 (13) | tune hyperparameters, choose the rule variant and the model family |
+| test | 2025-06-02 to 2025-08-25 (13) | **ranking backtest**, reported once; *also* fits the calibrator and the experiment's dry run, so it is not out-of-sample for probabilities |
+| experiment | 2025-09-29 to 2026-04-20 (30) | frozen-model forward check of ranking and calibration; simulated experiment |
 
-* XGBoost vs rule: +23.7 hits/week (paired bootstrap 95% CI +21.6 to +25.8), better in 13 of 13 weeks.
-* Calibration on the later experiment weeks (out of time): Brier 0.019; mean absolute error across
-  score-percentile bands that resolve the top 1% is 0.002 (0.011 with the earlier Platt-on-probability
-  calibrator). On the call list: 21.7 actual vs 18.6 expected churners per week (actual/expected 1.17),
-  a seasonal level shift that weekly monitoring tracks and flags when the 4-week ratio leaves 0.8–1.25.
+## Results (synthetic ranking backtest; test = 13 Mondays 2025-06-02 to 2025-08-25, forward = 30 later Mondays)
+
+Future voluntary churners per 100 call slots, callable list (dunning routed to billing):
+
+| | validation (selection) | test | forward | raw hits per 100 (any churn, incl. dunning) | test PR-AUC (voluntary) |
+|---|---:|---:|---:|---:|---:|
+| Usage-drop rule (best of 4 variants on validation) | 9.1 | 9.4 | 9.1 | 9.6 | 0.04 |
+| Logistic regression | 9.5 | 10.5 | 10.5 | 21.5 | 0.05 |
+| Decision tree | 12.8 | 10.1 | 13.3 | 32.6 | 0.05 |
+| MLP (PyTorch) | 17.9 | 17.9 | 19.8 | 31.0 | 0.08 |
+| Random forest | 18.1 | 17.2 | 20.2 | 31.8 | 0.08 |
+| **XGBoost (production)** | **20.5** | **19.5** | **21.4** | 33.4 | 0.09 |
+
+* XGBoost vs rule: +10.1 voluntary churners per week on test (95% CI +8.1 to +12.0, widest of the iid and
+  block bootstraps), better in 13 of 13 weeks; +12.3 (CI +10.6 to +14.2) on the forward weeks, 30 of 30.
+  XGBoost vs the runner-up random forest over all 43 weeks: +1.5 (CI +0.6 to +2.4).
+* These are churners on the list, not customers reached or saved.
+* Calibration of the frozen model on the later experiment weeks (out of time): on the call list, 21.5
+  actual vs 18.4 expected churners per week (actual/expected 1.17); near the 10% enrollment threshold the
+  ratio is 1.13 to 1.22 across 2.5-point score bands. A consistent ~15% under-prediction in winter that
+  weekly monitoring flags (recalibration from April 2026).
 * Calibration never changes the ranking: isotonic regression is excluded because its ties reorder the list.
-* **Where it is weak:** voluntary churn without a behavioural signal (budget cuts) is mostly missed
-  (recall on voluntary churners ~3% at 100 calls). Much of its raw precision comes from involuntary churn
-  (failing cards), which is why the operational list excludes accounts in dunning.
+* **Where it is weak:** voluntary churn without a behavioural signal (budget cuts) is mostly missed. On the
+  raw list, 297 of XGBoost's 434 test hits were involuntary (failing cards), which is why selection uses
+  the callable list.
 
 ## Evaluation data
-Test Mondays held out in time, separated from training and validation by more than the 30-day label
+Ranking: test Mondays held out in time, plus the 30 later experiment-period Mondays scored by the frozen
+models. Calibration: experiment-period Mondays only (the test block fitted the calibrator). Test Mondays are separated from training and validation by more than the 30-day label
 window. Point-in-time correctness verified by recomputation with future events deleted.
 
 ## Training data

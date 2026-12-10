@@ -13,15 +13,15 @@
   "ablation": [
     {
       "feature_set": "structured features only",
-      "precision_at_k": 0.333076923076923,
-      "hits_at_k": 33.30769230769231,
-      "pr_auc": 0.13024660134393415
+      "precision_at_k": 0.33384615384615385,
+      "hits_at_k": 33.38461538461539,
+      "pr_auc": 0.1295143010380178
     },
     {
       "feature_set": "structured + ticket-text features",
-      "precision_at_k": 0.3346153846153846,
-      "hits_at_k": 33.46153846153846,
-      "pr_auc": 0.13196919907372856
+      "precision_at_k": 0.33615384615384614,
+      "hits_at_k": 33.61538461538461,
+      "pr_auc": 0.13046626777585496
     }
   ]
 }

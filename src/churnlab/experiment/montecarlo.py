@@ -1,6 +1,7 @@
 """Monte Carlo checks of the analysis plan on the simulated experiment.
 
-* Power, bias, RMSE and CI coverage of the unadjusted and regression-adjusted ITT estimators
+* Power (against zero), how often the pre-registered SCALE / STOP / ITERATE rule fires, bias, RMSE
+  and CI coverage of the unadjusted and regression-adjusted ITT estimators
   against the KNOWN true effect, over repeated randomizations and outcome draws. Baseline churn
   (Y(0)) is held at the world's realized values, so the intervals (which target a superpopulation)
   are expected to be slightly conservative: coverage at or a little above 95%.
@@ -26,6 +27,7 @@ def estimator_study(
     alpha: float = 0.05,
     seed0: int = 1000,
 ) -> dict:
+    be = exp_cfg["cost_per_contact"] / exp_cfg["value_per_save"]
     rows = []
     for s in range(n_sims):
         # Each draw re-runs the randomization (arms permuted within each weekly cohort) AND redraws
@@ -50,10 +52,21 @@ def estimator_study(
                 "adj_lo": a["ci_low"],
                 "adj_hi": a["ci_high"],
                 "adj_sig": a["p_value"] < alpha,
+                # the pre-registered rule tests against break-even, not against zero
+                "scale": u["ci_low"] > be,
+                "stop": u["ci_high"] < be,
             }
         )
     r = pd.DataFrame(rows)
-    out = {"n_sims": n_sims, "true_effect_mean": float(r["tau"].mean())}
+    out = {
+        "n_sims": n_sims,
+        "true_effect_mean": float(r["tau"].mean()),
+        "decision_rule": {
+            "p_scale": float(r["scale"].mean()),
+            "p_stop": float(r["stop"].mean()),
+            "p_iterate": float((~r["scale"] & ~r["stop"]).mean()),
+        },
+    }
     for est in ("unadj", "adj"):
         err = r[est] - r["tau"]
         out[est] = {

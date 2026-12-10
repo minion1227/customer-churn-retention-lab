@@ -173,3 +173,96 @@ def build_design(
             p0, mde * float(exp_cfg["reach_rate"]), exp_cfg["alpha"], exp_cfg["power"]
         )[0],
     }
+
+
+# --------------------------------------------------------------------------- decision-rule power
+def _wilson(x: np.ndarray, n: float, z: float) -> tuple[np.ndarray, np.ndarray]:
+    p = x / n
+    den = 1 + z**2 / n
+    mid = (p + z**2 / (2 * n)) / den
+    half = z * np.sqrt(p * (1 - p) / n + z**2 / (4 * n**2)) / den
+    return mid - half, mid + half
+
+
+def newcombe_reduction_ci(
+    x_c: np.ndarray, n_c: float, x_t: np.ndarray, n_t: float, alpha: float = 0.05
+) -> tuple[np.ndarray, np.ndarray]:
+    """Vectorized Newcombe (hybrid Wilson) CI for p_control - p_treatment: the interval the readout
+    uses (statsmodels `method="newcomb"`), fast enough for tens of thousands of simulated trials."""
+    from scipy import stats
+
+    z = stats.norm.ppf(1 - alpha / 2)
+    pc, pt = x_c / n_c, x_t / n_t
+    lc, uc = _wilson(x_c, n_c, z)
+    lt, ut = _wilson(x_t, n_t, z)
+    d = pc - pt
+    return d - np.sqrt((pc - lc) ** 2 + (ut - pt) ** 2), d + np.sqrt(
+        (uc - pc) ** 2 + (pt - lt) ** 2
+    )
+
+
+def decision_probabilities(
+    p0: float,
+    n_t: int,
+    n_c: int,
+    true_reduction: float,
+    break_even: float,
+    alpha: float = 0.05,
+    n_sims: int = 20_000,
+    seed: int = 0,
+) -> dict[str, float]:
+    """How often the pre-registered rule says SCALE / ITERATE / STOP when the true ITT reduction is
+    `true_reduction`. SCALE needs the lower 95% bound of the reduction above break-even (= net value
+    per assigned account > 0); STOP needs the upper bound below it. `significant` is the usual power:
+    the interval excludes zero on the positive side."""
+    rng = np.random.default_rng(seed)
+    p1 = min(max(p0 - true_reduction, 0.0), 1.0)
+    xc = rng.binomial(n_c, p0, n_sims).astype(float)
+    xt = rng.binomial(n_t, p1, n_sims).astype(float)
+    lo, hi = newcombe_reduction_ci(xc, n_c, xt, n_t, alpha)
+    scale, stop = lo > break_even, hi < break_even
+    return {
+        "true_reduction_pp": round(100 * true_reduction, 2),
+        "p_scale": float(scale.mean()),
+        "p_iterate": float((~scale & ~stop).mean()),
+        "p_stop": float(stop.mean()),
+        "p_significant_vs_zero": float((lo > 0).mean()),
+    }
+
+
+def n_per_arm_for_decision(
+    p0: float, true_reduction: float, break_even: float, alpha: float = 0.05, power: float = 0.80
+) -> float:
+    """Accounts per arm (1:1) so the rule says SCALE with probability `power` when the true reduction
+    is `true_reduction`: the test is against break-even, not against zero. Infinite at or below it."""
+    from scipy import stats
+
+    margin = true_reduction - break_even
+    if margin <= 0:
+        return float("inf")
+    p1 = p0 - true_reduction
+    z = stats.norm.ppf(1 - alpha / 2) + stats.norm.ppf(power)
+    return float(math.ceil(z**2 * (p0 * (1 - p0) + p1 * (1 - p1)) / margin**2))
+
+
+def decision_power_table(
+    p0: float,
+    n_t: int,
+    n_c: int,
+    break_even: float,
+    treated_per_week: float,
+    reductions=(0.0, 0.01, 0.02, 0.025, 0.03, 0.04, 0.05, 0.06),
+    alpha: float = 0.05,
+    n_sims: int = 20_000,
+    seed: int = 0,
+) -> pd.DataFrame:
+    """P(scale / iterate / stop) at the achieved sample size across true effects, plus the sample
+    size and enrollment time the profitability rule would need for 80% P(scale)."""
+    rows = []
+    for i, r in enumerate(reductions):
+        d = decision_probabilities(p0, n_t, n_c, r, break_even, alpha, n_sims, seed + i)
+        need = n_per_arm_for_decision(p0, r, break_even, alpha)
+        d["n_per_arm_for_80pct_scale"] = need
+        d["enrollment_weeks_needed"] = need / treated_per_week if math.isfinite(need) else need
+        rows.append(d)
+    return pd.DataFrame(rows)

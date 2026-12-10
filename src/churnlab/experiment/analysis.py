@@ -193,3 +193,118 @@ def cumulative_looks(df: pd.DataFrame) -> pd.DataFrame:
             }
         )
     return pd.DataFrame(rows)
+
+
+# --------------------------------------------------------------------------- assignment checks
+def assignment_reconciliation(
+    df: pd.DataFrame, assignments: pd.DataFrame, treat_per_week: int
+) -> dict:
+    """Check the data against the mechanism that produced it.
+
+    Assignment is not a coin flip: each Monday's cohort of n accounts is ranked by hash and the first
+    min(capacity, ceil(n / 2)) are treated, so the treated count per week is FIXED by design (odd
+    cohorts round towards treatment). A pooled 50:50 chi-square says little about that. Instead:
+    * per week, expected vs observed treated and control counts must match exactly;
+    * every account has exactly one assignment and exactly one analysed outcome;
+    * the analysed outcomes per arm equal the assignments per arm (no lost outcomes)."""
+    a = assignments.copy()
+    a["assigned_week"] = pd.to_datetime(a["assigned_week"])
+    rows = []
+    for wk, g in a.groupby("assigned_week", sort=True):
+        n = len(g)
+        exp_t = min(treat_per_week, (n + 1) // 2)
+        o = df[df["assigned_week"] == wk]
+        rows.append(
+            {
+                "assigned_week": wk,
+                "cohort": n,
+                "expected_treatment": exp_t,
+                "assigned_treatment": int((g["arm"] == "treatment").sum()),
+                "analysed_treatment": int((o["arm"] == "treatment").sum()),
+                "expected_control": n - exp_t,
+                "assigned_control": int((g["arm"] == "control").sum()),
+                "analysed_control": int((o["arm"] == "control").sum()),
+            }
+        )
+    wk = pd.DataFrame(rows)
+    wk["match"] = (
+        (wk["expected_treatment"] == wk["assigned_treatment"])
+        & (wk["assigned_treatment"] == wk["analysed_treatment"])
+        & (wk["expected_control"] == wk["assigned_control"])
+        & (wk["assigned_control"] == wk["analysed_control"])
+    )
+    out_ids = set(df["account_id"])
+    return {
+        "weeks": int(len(wk)),
+        "weeks_matching": int(wk["match"].sum()),
+        "odd_cohorts": int((wk["cohort"] % 2 == 1).sum()),
+        "expected_treatment_total": int(wk["expected_treatment"].sum()),
+        "expected_control_total": int(wk["expected_control"].sum()),
+        "duplicate_assignments": int(a["account_id"].duplicated().sum()),
+        "duplicate_outcomes": int(df["account_id"].duplicated().sum()),
+        "assigned_without_outcome": int((~a["account_id"].isin(out_ids)).sum()),
+        "outcome_without_assignment": int((~df["account_id"].isin(set(a["account_id"]))).sum()),
+        "missing_outcome_values": int(df["y"].isna().sum()),
+        "all_checks_pass": bool(
+            wk["match"].all()
+            and not a["account_id"].duplicated().any()
+            and not df["account_id"].duplicated().any()
+            and a["account_id"].isin(out_ids).all()
+            and df["account_id"].isin(set(a["account_id"])).all()
+            and df["y"].notna().all()
+        ),
+        "weekly": wk,
+    }
+
+
+def within_week_permutation(
+    df: pd.DataFrame,
+    covariates=("risk_score", "tenure_days", "login_days_30", "usage_change", "open_tickets"),
+    outcome: str = "y",
+    n_perm: int = 2_000,
+    seed: int = 0,
+) -> dict:
+    """Randomization inference that respects the design: arm labels are shuffled WITHIN each weekly
+    cohort (treated counts per week stay fixed, as in the real assignment).
+
+    * Balance: for each pre-treatment covariate, the observed treatment - control mean difference is
+      compared with its permutation distribution (two-sided p). Large imbalance would point to a broken
+      hash or to assignment that peeked at the score.
+    * Outcome: Fisher randomization p-value for the ITT difference in churn, a check on the Newcombe
+      interval that does not rely on large-sample approximations."""
+    rng = np.random.default_rng(seed)
+    d = df.reset_index(drop=True)
+    treat = (d["arm"] == "treatment").to_numpy()
+    groups = [
+        np.flatnonzero(m) for m in (d["assigned_week"] == w for w in d["assigned_week"].unique())
+    ]
+    cols = list(covariates) + [outcome]
+    X = d[cols].to_numpy(dtype=float)
+
+    def diffs(t: np.ndarray) -> np.ndarray:
+        return X[t].mean(axis=0) - X[~t].mean(axis=0)
+
+    obs = diffs(treat)
+    perm = np.empty((n_perm, len(cols)))
+    for i in range(n_perm):
+        t = treat.copy()
+        for g in groups:
+            t[g] = rng.permutation(t[g])
+        perm[i] = diffs(t)
+    p = ((np.abs(perm) >= np.abs(obs) - 1e-12).sum(axis=0) + 1) / (n_perm + 1)
+    sd = X.std(axis=0, ddof=1)
+    bal = pd.DataFrame(
+        {
+            "covariate": covariates,
+            "treatment_minus_control": obs[:-1],
+            "standardized_diff": obs[:-1] / np.where(sd[:-1] > 0, sd[:-1], 1),
+            "permutation_p": p[:-1],
+        }
+    )
+    return {
+        "n_perm": n_perm,
+        "balance": bal,
+        "max_abs_standardized_diff": float(bal["standardized_diff"].abs().max()),
+        "itt_reduction": float(-obs[-1]),
+        "itt_randomization_p": float(p[-1]),
+    }

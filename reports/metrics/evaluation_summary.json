@@ -13,13 +13,13 @@
     },
     {
       "model": "Logistic regression",
-      "precision@100": 0.21461538461538462,
-      "hits per 100 calls": 21.46153846153846,
-      "recall@100": 0.05414477717936895,
-      "lift@100": 10.169599218337764,
-      "PR-AUC": 0.08382209430986858,
-      "ROC-AUC": 0.7514175491962551,
-      "F1@100": 0.08644516845205089,
+      "precision@100": 0.2153846153846154,
+      "hits per 100 calls": 21.53846153846154,
+      "recall@100": 0.05430367276513888,
+      "lift@100": 10.19957345399941,
+      "PR-AUC": 0.08375899237859558,
+      "ROC-AUC": 0.7515547070930939,
+      "F1@100": 0.08671093220836742,
       "val precision@100": 0.18076923076923077
     },
     {
@@ -46,14 +46,14 @@
     },
     {
       "model": "XGBoost",
-      "precision@100": 0.333076923076923,
-      "hits per 100 calls": 33.30769230769231,
-      "recall@100": 0.08399347502339133,
-      "lift@100": 15.776593091366694,
-      "PR-AUC": 0.13024660134393415,
-      "ROC-AUC": 0.8044666701864831,
-      "F1@100": 0.13411577922671947,
-      "val precision@100": 0.33076923076923076
+      "precision@100": 0.33384615384615385,
+      "hits per 100 calls": 33.38461538461539,
+      "recall@100": 0.08423836810411858,
+      "lift@100": 15.822570716833793,
+      "PR-AUC": 0.1295143010380178,
+      "ROC-AUC": 0.8039427864487723,
+      "F1@100": 0.13449159337463562,
+      "val precision@100": 0.3169230769230769
     },
     {
       "model": "MLP (PyTorch)",
@@ -70,9 +70,9 @@
   "paired_vs_rule": [
     {
       "model": "Logistic regression",
-      "extra hits / week vs rule": 11.846153846153847,
-      "95% CI low": 9.923076923076923,
-      "95% CI high": 13.692307692307692,
+      "extra hits / week vs rule": 11.923076923076923,
+      "95% CI low": 10.228846153846154,
+      "95% CI high": 13.615384615384615,
       "weeks better": 13,
       "weeks worse": 0,
       "sign-test p": 0.000244140625
@@ -97,9 +97,9 @@
     },
     {
       "model": "XGBoost",
-      "extra hits / week vs rule": 23.692307692307693,
-      "95% CI low": 21.615384615384617,
-      "95% CI high": 25.846153846153847,
+      "extra hits / week vs rule": 23.76923076923077,
+      "95% CI low": 21.384615384615383,
+      "95% CI high": 26.153846153846153,
       "weeks better": 13,
       "weeks worse": 0,
       "sign-test p": 0.000244140625
@@ -117,8 +117,8 @@
   "xgb_vs_logistic": {
     "metric": "hits_at_k",
     "mean_diff": 11.846153846153847,
-    "ci_low": 9.923076923076923,
-    "ci_high": 13.846153846153847,
+    "ci_low": 9.538461538461538,
+    "ci_high": 14.307692307692308,
     "weeks_a_better": 13,
     "weeks_b_better": 0,
     "weeks_tied": 0,
@@ -190,6 +190,305 @@
       "test_recall_at_k": 0.16745931386907878,
       "test_pr_auc": 0.3987116591668704,
       "test_roc_auc": 0.9620853694245243
+    }
+  ],
+  "operational": {
+    "selected_on_validation": "xgboost",
+    "runner_up_on_validation": "random_forest",
+    "table": [
+      {
+        "model": "Usage-drop rule",
+        "val voluntary per 100 (selection)": 9.076923076923077,
+        "test voluntary per 100": 9.384615384615385,
+        "forward voluntary per 100": 9.1,
+        "test PR-AUC (voluntary)": 0.04319720276268513,
+        "test raw hits per 100 (any churn, incl. dunning)": 9.615384615384615
+      },
+      {
+        "model": "Logistic regression",
+        "val voluntary per 100 (selection)": 9.461538461538462,
+        "test voluntary per 100": 10.538461538461538,
+        "forward voluntary per 100": 10.466666666666667,
+        "test PR-AUC (voluntary)": 0.053171226020529434,
+        "test raw hits per 100 (any churn, incl. dunning)": 21.53846153846154
+      },
+      {
+        "model": "Decision tree (depth-limited)",
+        "val voluntary per 100 (selection)": 12.76923076923077,
+        "test voluntary per 100": 10.076923076923077,
+        "forward voluntary per 100": 13.3,
+        "test PR-AUC (voluntary)": 0.04981956699725683,
+        "test raw hits per 100 (any churn, incl. dunning)": 32.61538461538461
+      },
+      {
+        "model": "Random forest",
+        "val voluntary per 100 (selection)": 18.076923076923077,
+        "test voluntary per 100": 17.153846153846153,
+        "forward voluntary per 100": 20.2,
+        "test PR-AUC (voluntary)": 0.08208356484165964,
+        "test raw hits per 100 (any churn, incl. dunning)": 31.846153846153847
+      },
+      {
+        "model": "XGBoost",
+        "val voluntary per 100 (selection)": 20.46153846153846,
+        "test voluntary per 100": 19.46153846153846,
+        "forward voluntary per 100": 21.366666666666667,
+        "test PR-AUC (voluntary)": 0.08893298943800897,
+        "test raw hits per 100 (any churn, incl. dunning)": 33.38461538461539
+      },
+      {
+        "model": "MLP (PyTorch)",
+        "val voluntary per 100 (selection)": 17.923076923076923,
+        "test voluntary per 100": 17.846153846153847,
+        "forward voluntary per 100": 19.833333333333332,
+        "test PR-AUC (voluntary)": 0.08323131373009235,
+        "test raw hits per 100 (any churn, incl. dunning)": 31.0
+      }
+    ],
+    "paired_vs_rule": [
+      {
+        "model": "Logistic regression",
+        "period": "test",
+        "weeks": 13,
+        "extra voluntary / week vs rule": 1.1538461538461537,
+        "iid CI low": -0.23076923076923078,
+        "iid CI high": 2.4615384615384617,
+        "block CI low": -0.23076923076923078,
+        "block CI high": 2.5384615384615383,
+        "weeks better": 8
+      },
+      {
+        "model": "Logistic regression",
+        "period": "forward",
+        "weeks": 30,
+        "extra voluntary / week vs rule": 1.3666666666666667,
+        "iid CI low": 0.3,
+        "iid CI high": 2.4,
+        "block CI low": 0.2325000000000074,
+        "block CI high": 2.433333333333333,
+        "weeks better": 20
+      },
+      {
+        "model": "Decision tree (depth-limited)",
+        "period": "test",
+        "weeks": 13,
+        "extra voluntary / week vs rule": 0.6923076923076923,
+        "iid CI low": -1.0769230769230769,
+        "iid CI high": 2.4615384615384617,
+        "block CI low": -1.0769230769230769,
+        "block CI high": 2.5384615384615383,
+        "weeks better": 8
+      },
+      {
+        "model": "Decision tree (depth-limited)",
+        "period": "forward",
+        "weeks": 30,
+        "extra voluntary / week vs rule": 4.2,
+        "iid CI low": 2.6,
+        "iid CI high": 5.733333333333333,
+        "block CI low": 2.6,
+        "block CI high": 5.733333333333333,
+        "weeks better": 24
+      },
+      {
+        "model": "Random forest",
+        "period": "test",
+        "weeks": 13,
+        "extra voluntary / week vs rule": 7.769230769230769,
+        "iid CI low": 6.461538461538462,
+        "iid CI high": 9.153846153846153,
+        "block CI low": 6.461538461538462,
+        "block CI high": 9.153846153846153,
+        "weeks better": 13
+      },
+      {
+        "model": "Random forest",
+        "period": "forward",
+        "weeks": 30,
+        "extra voluntary / week vs rule": 11.1,
+        "iid CI low": 9.7,
+        "iid CI high": 12.566666666666666,
+        "block CI low": 9.7,
+        "block CI high": 12.566666666666666,
+        "weeks better": 30
+      },
+      {
+        "model": "XGBoost",
+        "period": "test",
+        "weeks": 13,
+        "extra voluntary / week vs rule": 10.076923076923077,
+        "iid CI low": 8.153846153846153,
+        "iid CI high": 11.924999999999972,
+        "block CI low": 8.076923076923077,
+        "block CI high": 12.0,
+        "weeks better": 13
+      },
+      {
+        "model": "XGBoost",
+        "period": "forward",
+        "weeks": 30,
+        "extra voluntary / week vs rule": 12.266666666666667,
+        "iid CI low": 10.566666666666666,
+        "iid CI high": 14.1,
+        "block CI low": 10.566666666666666,
+        "block CI high": 14.233333333333333,
+        "weeks better": 30
+      },
+      {
+        "model": "MLP (PyTorch)",
+        "period": "test",
+        "weeks": 13,
+        "extra voluntary / week vs rule": 8.461538461538462,
+        "iid CI low": 6.538461538461538,
+        "iid CI high": 10.307692307692308,
+        "block CI low": 6.538461538461538,
+        "block CI high": 10.307692307692308,
+        "weeks better": 13
+      },
+      {
+        "model": "MLP (PyTorch)",
+        "period": "forward",
+        "weeks": 30,
+        "extra voluntary / week vs rule": 10.733333333333333,
+        "iid CI low": 9.133333333333333,
+        "iid CI high": 12.4,
+        "block CI low": 9.133333333333333,
+        "block CI high": 12.533333333333333,
+        "weeks better": 30
+      }
+    ],
+    "selected_vs_runner_up": {
+      "test": {
+        "metric": "hits_at_k",
+        "mean_diff": 2.3076923076923075,
+        "ci_low": 0.6153846153846154,
+        "ci_high": 3.8461538461538463,
+        "weeks_a_better": 9,
+        "weeks_b_better": 3,
+        "weeks_tied": 1,
+        "sign_test_p": 0.14599609375,
+        "n_weeks": 13,
+        "lag1_autocorr": -0.0467780269724988,
+        "block_ci": {
+          "1": [
+            0.6153846153846154,
+            3.8461538461538463
+          ],
+          "2": [
+            0.6923076923076923,
+            3.8461538461538463
+          ],
+          "4": [
+            1.0,
+            3.4615384615384617
+          ],
+          "6": [
+            1.2307692307692308,
+            3.230769230769231
+          ]
+        },
+        "ci_low_conservative": 0.6153846153846154,
+        "ci_high_conservative": 3.8461538461538463
+      },
+      "forward": {
+        "metric": "hits_at_k",
+        "mean_diff": 1.1666666666666667,
+        "ci_low": 0.3,
+        "ci_high": 2.033333333333333,
+        "weeks_a_better": 17,
+        "weeks_b_better": 8,
+        "weeks_tied": 5,
+        "sign_test_p": 0.10775214433670044,
+        "n_weeks": 30,
+        "lag1_autocorr": 0.1953224890204309,
+        "block_ci": {
+          "1": [
+            0.3,
+            2.033333333333333
+          ],
+          "2": [
+            0.26666666666666666,
+            2.1666666666666665
+          ],
+          "4": [
+            0.2,
+            2.3
+          ],
+          "6": [
+            0.2,
+            2.2666666666666666
+          ]
+        },
+        "ci_low_conservative": 0.2,
+        "ci_high_conservative": 2.3
+      },
+      "all": {
+        "metric": "hits_at_k",
+        "mean_diff": 1.5116279069767442,
+        "ci_low": 0.6744186046511628,
+        "ci_high": 2.302325581395349,
+        "weeks_a_better": 26,
+        "weeks_b_better": 11,
+        "weeks_tied": 6,
+        "sign_test_p": 0.020073851919732988,
+        "n_weeks": 43,
+        "lag1_autocorr": 0.13000933804071776,
+        "block_ci": {
+          "1": [
+            0.6744186046511628,
+            2.302325581395349
+          ],
+          "2": [
+            0.6976744186046512,
+            2.372093023255814
+          ],
+          "4": [
+            0.627906976744186,
+            2.441860465116279
+          ],
+          "6": [
+            0.6046511627906976,
+            2.395348837209302
+          ]
+        },
+        "ci_low_conservative": 0.6046511627906976,
+        "ci_high_conservative": 2.441860465116279
+      }
+    },
+    "raw_list_involuntary": {
+      "raw_hits": 434,
+      "involuntary": 297,
+      "voluntary": 137
+    }
+  },
+  "date_roles": [
+    {
+      "block": "train",
+      "Mondays": 96,
+      "first": "2023-03-06",
+      "last": "2024-12-30",
+      "used for": "fit model parameters"
+    },
+    {
+      "block": "val",
+      "Mondays": 13,
+      "first": "2025-02-03",
+      "last": "2025-04-28",
+      "used for": "tune hyperparameters, choose the rule variant and the model family (voluntary hits@k, non-dunning)"
+    },
+    {
+      "block": "test",
+      "Mondays": 13,
+      "first": "2025-06-02",
+      "last": "2025-08-25",
+      "used for": "ranking backtest (reported once); ALSO fits the calibrator and the pre-launch dry run (threshold, planning baseline), so it is not out-of-sample for probabilities or the experiment plan"
+    },
+    {
+      "block": "experiment",
+      "Mondays": 30,
+      "first": "2025-09-29",
+      "last": "2026-04-20",
+      "used for": "frozen-model forward check of ranking and calibration; simulated randomized experiment"
     }
   ]
 }

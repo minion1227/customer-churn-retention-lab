@@ -181,6 +181,42 @@ def experiment_ci(itt: dict, adj: dict, truth: float, break_even: float, path: P
     return _save(fig, path)
 
 
+def decision_power(
+    table: pd.DataFrame, n_per_arm: int, break_even: float, path: Path, mde: float | None = None
+) -> Path:
+    """How often the pre-registered rule fires at the achieved sample size, by true effect."""
+    fig, ax = plt.subplots(figsize=(8, 3.6))
+    x = table["true_reduction_pp"]
+    series = [
+        ("p_significant_vs_zero", "CI excludes 0 (usual power)", "#8c8c8c", "--"),
+        ("p_scale", "SCALE: lower bound > break-even", "#4C72B0", "-"),
+        ("p_stop", "STOP: upper bound < break-even", "#DD8452", "-"),
+    ]
+    for col, lab, color, ls in series:
+        ax.plot(x, 100 * table[col], color=color, ls=ls, lw=2, marker="o", ms=4)
+        ax.text(
+            x.iloc[-1] + 0.1, 100 * table[col].iloc[-1], lab, color="#333", fontsize=8, va="center"
+        )
+    ax.axvline(100 * break_even, color="#333", lw=1, ls=":")
+    ax.text(100 * break_even, 103, f"break-even {100 * break_even:.1f} pp", ha="center", fontsize=8)
+    if mde is not None:
+        row = table.loc[(table["true_reduction_pp"] - 100 * mde).abs().idxmin()]
+        ax.annotate(
+            f"P(scale) at {100 * mde:.0f} pp = {100 * row['p_scale']:.0f}%",
+            (row["true_reduction_pp"], 100 * row["p_scale"]),
+            xytext=(10, 25),
+            textcoords="offset points",
+            fontsize=8,
+            arrowprops={"arrowstyle": "-", "color": "#333", "lw": 0.8},
+        )
+    ax.set_xlim(x.min() - 0.2, x.max() + 3.2)
+    ax.set_ylim(-3, 110)
+    ax.set_xlabel("True reduction in 30-day churn (pp)")
+    ax.set_ylabel("Share of simulated trials (%)")
+    ax.set_title(f"Decision rule at the achieved sample size ({n_per_arm:,} per arm)", fontsize=10)
+    return _save(fig, path)
+
+
 def cumulative_looks(looks: pd.DataFrame, path: Path) -> Path:
     fig, ax = plt.subplots(figsize=(8, 3.5))
     ax.fill_between(

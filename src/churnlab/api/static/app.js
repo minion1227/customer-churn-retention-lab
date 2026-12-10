@@ -1,7 +1,7 @@
 /* Retention Lab dashboard: hash router + five views. Data comes from the FastAPI /api/* routes. */
 (function () {
   "use strict";
-  const { h, lineChart, dotWhisker, hbar, columns, chartCard, table, fmtLongDate } = window.Charts;
+  const { h, lineChart, dotWhisker, hbar, stackedHbar, columns, chartCard, table, fmtLongDate } = window.Charts;
   const view = document.getElementById("view");
 
   // ------------------------------------------------------------------ data
@@ -350,21 +350,13 @@
     Promise.allSettled([api("/api/models"), api("/api/experiment"), api("/api/monitoring")]).then(([m, e, mo]) => {
       if (m.status === "fulfilled") {
         const d = m.value, k = d.k;
-        const by = Object.fromEntries(d.models.map((x) => [x.model, x]));
         const ops = Object.fromEntries((d.ops || []).map((o) => [o.model, o]));
         const nWeeks = d.weekly.length / d.models.length;
         if (ops.xgboost && ops.usage_drop_rule) {
           car.add({
-            tag: "Model performance", kicker: `${nWeeks} held-out test weeks`, photo: "models",
-            stat: `${(ops.xgboost.voluntary_per_k / ops.usage_drop_rule.voluntary_per_k).toFixed(1)}×`, unit: "vs the current rule",
-            text: `XGBoost reaches ${num(ops.xgboost.voluntary_per_k, 1)} saveable churners per ${k} calls; the usage-drop rule the team uses today reaches ${num(ops.usage_drop_rule.voluntary_per_k, 1)}.`,
-            href: "#/models", cta: "See model performance",
-          });
-        } else if (by.xgboost && by.usage_drop_rule) {
-          car.add({
-            tag: "Model performance", kicker: `${nWeeks} held-out test weeks`, photo: "models",
-            stat: `${(by.xgboost.test.hits_at_k / by.usage_drop_rule.test.hits_at_k).toFixed(1)}×`, unit: "vs the current rule",
-            text: `XGBoost finds ${num(by.xgboost.test.hits_at_k, 1)} churners per ${k} calls; the usage-drop rule finds ${num(by.usage_drop_rule.test.hits_at_k, 1)}.`,
+            tag: "Model performance", kicker: `Synthetic ranking backtest · ${nWeeks} test weeks`, photo: "models",
+            stat: `${num(ops.xgboost.voluntary_per_k, 1)} vs ${num(ops.usage_drop_rule.voluntary_per_k, 1)}`, unit: `per ${k} call slots`,
+            text: `Future voluntary churners on the XGBoost list vs the tuned usage-drop rule, with dunning accounts routed to billing for both. A list, not a save: the experiment tests whether calls help.`,
             href: "#/models", cta: "See model performance",
           });
         }
@@ -385,7 +377,7 @@
         const [word, ...why] = String(d.decision.verdict || "").split(":");
         car.add({
           tag: "Retention experiment", kicker: "Simulated · pre-registered", photo: "experiment",
-          stat: money(econ.net_value_per_contact, 2), unit: "net per contact",
+          stat: money(econ.net_value_per_contact, 2), unit: "net per assigned account",
           text: `Churn fell ${pp(itt.reduction)} (95% CI ${pp(itt.ci_low)} to ${pp(itt.ci_high)}) against a ${pp(econ.break_even_reduction)} break-even. Verdict: ${word.trim().toLowerCase()}${why.length ? ", " + why.join(":").trim() : "."}`,
           href: "#/experiment", cta: "See the readout",
         });
@@ -653,63 +645,99 @@
   async function viewModels() {
     const d = await api("/api/models");
     const k = d.k;
-    const by = Object.fromEntries(d.models.map((m) => [m.model, m]));
-    const ops = Object.fromEntries(d.ops.map((o) => [o.model, o]));
-    const xr = (d.paired_vs_rule || []).find((p) => p.model === "XGBoost") || {};
-    const xgb = by.xgboost.test, rule = by.usage_drop_rule.test;
-    setTitle("Model performance", `${d.weekly.length / d.models.length} held-out test Mondays · ${fmtLongDate(d.test_weeks[0])} to ${fmtLongDate(d.test_weeks[1])} · capacity ${k} calls per week`);
+    const ops = Object.fromEntries((d.ops || []).map((o) => [o.model, o]));
+    const nTest = d.weekly.length / d.models.length;
+    const ox = ops.xgboost, orule = ops.usage_drop_rule;
+    setTitle("Model performance", `Ranking backtest on synthetic data · ${nTest} test Mondays, ${fmtLongDate(d.test_weeks[0])} to ${fmtLongDate(d.test_weeks[1])}${ox && ox.forward_weeks ? ` · ${ox.forward_weeks} later forward-check Mondays` : ""} · ${k} call slots per week`);
 
-    const hasOps = ops.xgboost && ops.usage_drop_rule;
-    const heroTile = hasOps
-      ? hero("More saveable churners reached than the current rule", `${(ops.xgboost.voluntary_per_k / ops.usage_drop_rule.voluntary_per_k).toFixed(1)}×`, null,
-        `${num(ops.xgboost.voluntary_per_k, 1)} vs ${num(ops.usage_drop_rule.voluntary_per_k, 1)} voluntary churners per ${k} calls, with failing-card accounts routed to billing.`)
-      : hero("More churners found than the current rule", `${(xgb.hits_at_k / rule.hits_at_k).toFixed(1)}×`, null,
-        `${num(xgb.hits_at_k, 1)} vs ${num(rule.hits_at_k, 1)} churners per ${k} calls. Re-run training to see the operational (dunning-routed) view.`);
+    if (!ox || !orule) {
+      return h("div", { class: "stack" }, card("Re-run training", "This bundle predates the operational comparison. Run `churnlab train` and `churnlab evaluate`."));
+    }
+    const sel = d.selected && ops[d.selected] ? d.selected : "xgboost";
+    const h2h = (d.selected_vs_runner_up || {}).all;
+    const ci = (lo, hi) => (isNum(lo) ? `95% CI ${signed(lo, 1)} to ${signed(hi, 1)}` : "");
+
     const tiles = h("div", { class: "grid grid-hero" },
-      heroTile,
-      tile(`Churners in XGBoost's top ${k}`, num(xgb.hits_at_k, 1), `of ${k}`, `Rule ${num(rule.hits_at_k, 1)} · random list ${num(rule.base_rate * k, 1)}`),
-      tile("Extra churners reached per week", signed(xr["extra hits / week vs rule"], 1), "vs rule",
-        isNum(xr["95% CI low"]) ? `95% CI ${signed(xr["95% CI low"], 1)} to ${signed(xr["95% CI high"], 1)} (bootstrap over weeks)` : null),
-      tile("Weeks XGBoost beat the rule", `${xr["weeks better"] ?? "–"}`, `of ${d.weekly.length / d.models.length}`, `PR-AUC ${num(xgb.pr_auc, 3)} vs ${num(rule.pr_auc, 3)} (base rate ${pct(xgb.base_rate, 1)})`));
+      hero(`Future voluntary churners per ${k} call slots`, num(ox.voluntary_per_k, 1), `vs ${num(orule.voluntary_per_k, 1)}`,
+        `XGBoost list vs ${num(orule.voluntary_per_k, 1)} for the tuned usage-drop rule, in a synthetic ranking backtest. Accounts in dunning go to billing for every list. These are churners on the list, not customers reached or saved: the experiment tests that.`),
+      tile("Extra voluntary churners per week", signed(ox.vs_rule, 1), "vs rule",
+        `${ci(ox.vs_rule_lo, ox.vs_rule_hi)}, contiguous-week block bootstrap · better in ${ox.vs_rule_weeks_better ?? "–"} of ${nTest} weeks`),
+      tile(`Forward check: ${ox.forward_weeks || "later"} later Mondays`, `${num(ox.forward_per_k, 1)} vs ${num(orule.forward_per_k, 1)}`, null,
+        `Frozen models scored on the experiment-period weeks, never used for fitting · ${ci(ox.forward_vs_rule_lo, ox.forward_vs_rule_hi)}`),
+      tile("Selected on validation", ops[sel].label, null,
+        h2h && d.runner_up && ops[d.runner_up]
+          ? `vs ${ops[d.runner_up].label}: ${signed(h2h.mean_diff, 1)} per week over ${h2h.n_weeks} test + forward weeks (${ci(h2h.ci_low_conservative, h2h.ci_high_conservative)})`
+          : null));
 
-    // the rule and XGBoost are always trained; the others only when their family was selected
-    const shown = ["xgboost", "random_forest", "logistic_regression", "usage_drop_rule"].filter((m) => by[m]);
-    const weeksList = [...new Set(d.weekly.map((w) => w.week))].sort();
-    const val = (m, w) => { const r = d.weekly.find((x) => x.model === m && x.week === w); return r ? r.hits_at_k : null; };
-    const baseRate = d.weekly.filter((w) => w.model === "xgboost").reduce((a, w) => a + w.base_rate, 0) / weeksList.length;
+    // every candidate, same eligibility: paired difference against the rule, with a period switch
+    const roleColor = (m) => (m === sel ? "var(--series-1)" : m === "usage_drop_rule" ? "var(--series-4)" : "var(--muted-mark)");
+    const cands = ["xgboost", "random_forest", "mlp_torch", "decision_tree", "logistic_regression"].filter((m) => ops[m]);
+    let period = "test";
+    const diffBody = h("div");
+    const periods = { test: `Test (${nTest} summer Mondays)`, forward: `Forward (${ox.forward_weeks || ""} later Mondays)` };
+    const pBtns = Object.keys(periods).map((p) => {
+      const b = h("button", { type: "button", "aria-pressed": String(p === period), text: periods[p] });
+      b.addEventListener("click", () => { period = p; pBtns.forEach((x) => x.setAttribute("aria-pressed", String(x === b))); drawDiff(); });
+      return b;
+    });
+    const drawDiff = () => {
+      const key = period === "test" ? "vs_rule" : "forward_vs_rule";
+      const rows = cands.slice().sort((a, b) => ops[b][key] - ops[a][key]).map((m) => ({
+        label: ops[m].label, est: ops[m][key], lo: ops[m][`${key}_lo`], hi: ops[m][`${key}_hi`], color: roleColor(m),
+        tip: [{ value: num(ops[m][period === "test" ? "voluntary_per_k" : "forward_per_k"], 1), label: `voluntary churners per ${k}` },
+          { value: `${ops[m][period === "test" ? "vs_rule_weeks_better" : "forward_weeks_better"] ?? "–"}`, label: "weeks better than the rule" }],
+      }));
+      diffBody.replaceChildren();
+      dotWhisker(diffBody, { rows, format: (v) => signed(v, 1), tickFormat: (v) => signed(v, 0), refs: [{ x: 0, zero: true }], ariaLabel: `Extra voluntary churners per week vs the rule, ${period}` });
+    };
+    const diffCard = h("section", { class: "card" },
+      h("div", { class: "card-head" },
+        h("div", {}, h("h2", { text: "Extra voluntary churners per week vs the rule" }),
+          h("p", { text: `Every model on the same list: top ${k} of non-dunning accounts, hit = voluntary churner. Paired by week; the 95% interval is the widest of the iid and 2-, 4- and 6-week block bootstraps, because adjacent Mondays share accounts and outcome windows.` }))),
+      h("div", { class: "seg", role: "group", "aria-label": "Period", style: { marginBottom: "6px" } }, pBtns),
+      diffBody);
+    requestAnimationFrame(drawDiff);
+
+    // weekly voluntary hits across test + forward weeks
+    const ow = d.ops_weekly || [];
+    const shown = ["xgboost", "random_forest", "logistic_regression", "usage_drop_rule"].filter((m) => ops[m]);
+    const weeksList = [...new Set(ow.map((w) => w.week))].sort();
+    const val = (m, w) => { const r = ow.find((x) => x.model === m && x.week === w); return r ? r.hits_at_k : null; };
     const weeklyCard = chartCard({
-      title: `Churners found in each week's top ${k}`,
-      subtitle: "Every test Monday, scored once. The models were tuned on earlier validation weeks; the rule got the same tuning budget (best of four variants).",
+      title: `Voluntary churners in each week's callable top ${k}`,
+      subtitle: `Summer test weeks, then the later experiment-period weeks scored by the frozen models. Seasonality moves every list together; the gap between lists is what the comparison measures.`,
       draw: (el) => lineChart(el, {
-        series: shown.map((m) => ({ label: by[m].label, color: MODEL_COLORS[m], values: weeksList.map((w) => ({ x: w, y: val(m, w) })) })),
-        refs: [{ y: baseRate * k, label: `random list ≈ ${num(baseRate * k, 1)}`, tip: "random list" }],
-        yFormat: (v) => num(v, 0), endLabel: 0, height: 280, ariaLabel: "Weekly hits per model",
+        series: shown.map((m) => ({ label: ops[m].label, color: MODEL_COLORS[m], values: weeksList.map((w) => ({ x: w, y: val(m, w) })) })),
+        yFormat: (v) => num(v, 0), height: 280, ariaLabel: "Weekly voluntary churners on each list",
       }),
-      tableColumns: [{ key: "week", label: "Monday", fmt: (v) => fmtLongDate(v) }, ...shown.map((m) => ({ key: m, label: by[m].label, num: true }))],
+      tableColumns: [{ key: "week", label: "Monday", fmt: (v) => fmtLongDate(v) }, ...shown.map((m) => ({ key: m, label: ops[m].label, num: true }))],
       tableRows: weeksList.map((w) => Object.assign({ week: w }, ...shown.map((m) => ({ [m]: val(m, w) })))),
     });
-    const opsCard = !hasOps ? null : chartCard({
-      title: `Voluntary churners per ${k} calls`,
-      subtitle: "The list the team would actually call: accounts with a failing renewal charge go to billing, and the calls go to the rest. Averaged over test weeks.",
-      draw: (el) => hbar(el, {
-        rows: ["xgboost", "random_forest", "logistic_regression", "usage_drop_rule"].filter((m) => ops[m]).map((m) => ({ label: ops[m].label, value: ops[m].voluntary_per_k, color: MODEL_COLORS[m] })),
-        format: (v) => num(v, 1), valueLabel: `voluntary churners per ${k} calls`, ariaLabel: "Voluntary churners per 100 calls by model",
-      }),
-      tableColumns: [{ key: "label", label: "Model" }, { key: "voluntary_per_k", label: `Voluntary churners per ${k}`, num: true, fmt: (v) => num(v, 1) }],
-      tableRows: d.ops,
-    });
 
-    const order = ["xgboost", "random_forest", "mlp_torch", "decision_tree", "logistic_regression", "usage_drop_rule"].filter((m) => by[m]);
-    const modelTable = card("All candidates on the test weeks",
-      `Primary metric: precision@${k} (share of the list that churns). Recall@${k} is capped by capacity: about ${num(xgb.hits_at_k / xgb.recall_at_k, 0)} accounts churn each week.`,
+    const order = ["xgboost", "random_forest", "mlp_torch", "decision_tree", "logistic_regression", "usage_drop_rule"].filter((m) => ops[m]);
+    const inv = d.raw_list_involuntary;
+    const modelTable = card("All candidates, same eligibility",
+      `Selection uses the validation column only; test and forward are reported once. Raw hits count any churn including accounts in dunning and are for reference${inv ? `: ${num(inv.involuntary)} of XGBoost's ${num(inv.raw_hits)} raw test hits were involuntary (failing renewal charges a call cannot fix)` : ""}.`,
       dataTable([
-        { key: "label", label: "Model", render: (m) => m.model === "xgboost" ? h("span", {}, h("strong", { text: m.label }), " ", h("span", { class: "chip lead", text: "production" })) : m.label },
-        { key: "p", label: `Precision@${k}`, num: true, sort: true, sortDir: -1, sortValue: (m) => m.test.precision_at_k, render: (m) => pct(m.test.precision_at_k, 1) },
-        { key: "r", label: `Recall@${k}`, num: true, sort: true, sortDir: -1, sortValue: (m) => m.test.recall_at_k, render: (m) => pct(m.test.recall_at_k, 1) },
-        { key: "l", label: `Lift@${k}`, num: true, sort: true, sortDir: -1, sortValue: (m) => m.test.lift_at_k, render: (m) => `${num(m.test.lift_at_k, 1)}×` },
-        { key: "pr", label: "PR-AUC", num: true, sort: true, sortDir: -1, sortValue: (m) => m.test.pr_auc, render: (m) => num(m.test.pr_auc, 3) },
-        { key: "roc", label: "ROC-AUC", num: true, sort: true, sortDir: -1, sortValue: (m) => m.test.roc_auc, render: (m) => num(m.test.roc_auc, 3) },
-      ], order.map((m) => by[m])));
+        { key: "label", label: "Model", render: (o) => h("span", {}, o.model === sel ? h("strong", { text: o.label }) : o.label,
+          o.model === sel ? h("span", {}, " ", h("span", { class: "chip lead", text: "selected" })) : null,
+          o.model === "xgboost" ? h("span", {}, " ", h("span", { class: "chip", text: "production" })) : null) },
+        { key: "v", label: `Validation per ${k}`, num: true, sort: true, sortDir: -1, sortValue: (o) => o.val_per_k, render: (o) => num(o.val_per_k, 1) },
+        { key: "t", label: `Test per ${k}`, num: true, sort: true, sortDir: -1, sortValue: (o) => o.voluntary_per_k, render: (o) => num(o.voluntary_per_k, 1) },
+        { key: "f", label: `Forward per ${k}`, num: true, sort: true, sortDir: -1, sortValue: (o) => o.forward_per_k, render: (o) => num(o.forward_per_k, 1) },
+        { key: "pr", label: "PR-AUC (voluntary)", num: true, sort: true, sortDir: -1, sortValue: (o) => o.pr_auc, render: (o) => num(o.pr_auc, 3) },
+        { key: "raw", label: `Raw hits per ${k}`, num: true, sort: true, sortDir: -1, sortValue: (o) => o.raw_hits_per_k, render: (o) => num(o.raw_hits_per_k, 1) },
+      ], order.map((m) => ops[m])));
+
+    const roles = d.date_roles || [];
+    const rolesCard = !roles.length ? null : card("What each date block is used for", "One job per block, so no claim mixes a fitting period with a test.",
+      table([
+        { key: "block", label: "Block", fmt: (v) => cap(v === "val" ? "validation" : v) },
+        { key: "first", label: "From", fmt: (v) => fmtLongDate(v) },
+        { key: "last", label: "To", fmt: (v) => fmtLongDate(v) },
+        { key: "Mondays", label: "Mondays", num: true },
+        { key: "used for", label: "Used for" },
+      ], roles));
 
     const pit = d.point_in_time || [];
     const gaps = d.split_gaps || [];
@@ -729,14 +757,14 @@
         h("div", { class: "stack", style: { gap: "8px" } },
           h("strong", { text: "What a leak would look like" }),
           h("p", { class: "prose" },
-            "Adding three realistic leaky columns lifts precision@100 from ",
+            `Adding three realistic leaky columns lifts raw precision@${k} from `,
             h("strong", { text: honest ? num(honest.test_precision_at_k, 2) : "–" }), " to ",
             h("strong", { text: leaky ? num(leaky.test_precision_at_k, 2) : "–" }), " and ROC-AUC from ",
             h("strong", { text: honest ? num(honest.test_roc_auc, 2) : "–" }), " to ",
             h("strong", { text: leaky ? num(leaky.test_roc_auc, 2) : "–" }),
             ". Too good to be true is the signature."))));
 
-    return h("div", { class: "stack" }, tiles, opsCard ? h("div", { class: "grid grid-2" }, weeklyCard, opsCard) : weeklyCard, modelTable, leakCard);
+    return h("div", { class: "stack" }, tiles, h("div", { class: "grid grid-2" }, diffCard, weeklyCard), modelTable, rolesCard, leakCard);
   }
 
   // ------------------------------------------------------------------ view: experiment
@@ -753,16 +781,20 @@
       h("div", {}, "No real customers were contacted. Outcomes are drawn from a labeled simulation with a known true effect (",
         h("strong", { text: pp(d.true_effect_simulated) }), "), to show how the experiment is analysed and decided."));
 
+    const ac = d.assignment_check;
     const tiles = h("div", { class: "grid grid-hero" },
-      hero("Net value per contact", money(econ.net_value_per_contact, 2), null,
-        `95% CI ${money(econ.net_value_ci[0], 2)} to ${money(econ.net_value_ci[1], 2)}. Scale if the lower bound is above $0, stop if the upper bound is below $0, otherwise iterate.`,
+      hero("Net value per assigned account", money(econ.net_value_per_contact, 2), null,
+        `95% CI ${money(econ.net_value_ci[0], 2)} to ${money(econ.net_value_ci[1], 2)}. $${num(econ.cost_per_contact)} is charged per outreach attempt, reached or not. Scale if the lower bound is above $0, stop if the upper bound is below $0, otherwise iterate.`,
         h("div", {}, status(kind, word, true))),
       tile("Churn reduction (intent-to-treat)", pp(itt.reduction), null,
         `95% CI ${pp(itt.ci_low)} to ${pp(itt.ci_high)} · p = ${num(itt.p_value, 3)} · break-even ${pp(econ.break_even_reduction)}`),
       tile("Cost per cancellation prevented", money(econ.cost_per_save), null,
         `vs ${money(econ.value_per_save)} value per save · CI ${money(econ.cost_per_save_ci[0])} to ${econ.cost_per_save_ci[1] === null ? "unbounded" : money(econ.cost_per_save_ci[1])}`),
       tile("Accounts randomized", `${num(itt.n_t)} / ${num(itt.n_c)}`, null,
-        h("span", {}, "treatment / control · ", d.srm.srm_detected ? status("critical", `SRM p = ${num(d.srm.p_value, 3)}`) : `no sample-ratio mismatch (p = ${num(d.srm.p_value, 2)})`)));
+        ac ? h("span", {}, "treatment / control · ", ac.all_checks_pass
+          ? `counts match the design in ${ac.weeks_matching} of ${ac.weeks} weeks; one assignment and one outcome per account`
+          : status("critical", "assignment check failed"))
+          : h("span", {}, "treatment / control · ", d.srm.srm_detected ? status("critical", `SRM p = ${num(d.srm.p_value, 3)}`) : `no sample-ratio mismatch (p = ${num(d.srm.p_value, 2)})`)));
 
     const est = [
       { label: "Intent-to-treat (Newcombe)", est: itt.reduction, lo: itt.ci_low, hi: itt.ci_high, tip: [{ value: `${pct(itt.churn_control, 1)} → ${pct(itt.churn_treatment, 1)}`, label: "control → treatment churn" }] },
@@ -821,9 +853,13 @@
         h("dt", { text: "Unit" }), h("dd", { text: "Account, sticky salted-hash assignment, 1:1 within each weekly cohort" }),
         h("dt", { text: "Eligibility" }), h("dd", { text: `Calibrated risk ≥ ${pct(d.risk_threshold)}, never assigned, not in dunning` }),
         h("dt", { text: "Baseline churn" }), h("dd", { text: `${pct(ds.baseline_churn, 1)} (from the pre-launch dry run)` }),
-        h("dt", { text: "Minimum worthwhile effect" }), h("dd", { text: `${pp(ds.mde_reduction, 0)} (break-even ${pp(ds.break_even_reduction)} at $15 per contact, $600 per save)` }),
-        h("dt", { text: "Sample size" }), h("dd", { text: `${num(ds.n_treatment)} per arm · α ${ds.alpha}, power ${pct(ds.power)}` }),
-        h("dt", { text: "Primary analysis" }), h("dd", { text: "Intent-to-treat difference in 30-day churn, Newcombe 95% CI, single readout" })));
+        h("dt", { text: "Minimum worthwhile effect" }), h("dd", { text: `${pp(ds.mde_reduction, 0)} (break-even ${pp(ds.break_even_reduction)} at $15 per assigned account, $600 per save)` }),
+        h("dt", { text: "Sample size" }), h("dd", { text: `${num(ds.n_treatment)} per arm · α ${ds.alpha}, ${pct(ds.power)} power against zero (not against break-even)` }),
+        h("dt", { text: "Primary analysis" }), h("dd", { text: "Intent-to-treat difference in 30-day churn, Newcombe 95% CI, single readout" }),
+        h("dt", { text: "Guardrails" }), h("dd", {},
+          ac ? status(ac.all_checks_pass ? "good" : "critical", ac.all_checks_pass ? "Assignment reconciled" : "Assignment check failed") : null, " ",
+          status("warning", "Complaint rate: not measured"),
+          h("span", { class: "small" }, " (the synthetic world has no complaint outcome)"))));
 
     const mc = d.monte_carlo, pk = d.peeking;
     const trustCard = chartCard({
@@ -842,15 +878,52 @@
         { k: "False wins, weekly peeking", v: pct(pk.false_positive_rate_any_weekly_look, 1) },
         { k: "Monte Carlo bias (ITT)", v: pp(mc.unadj.bias, 2) },
         { k: "Monte Carlo 95% CI coverage", v: pct(mc.unadj.ci_coverage, 1) },
-        { k: "Monte Carlo power at the true effect", v: pct(mc.unadj.power, 0) },
+        { k: "Significant vs zero at the true effect", v: pct(mc.unadj.power, 0) },
+        ...(mc.decision_rule ? [{ k: "Rule says SCALE at the true effect", v: pct(mc.decision_rule.p_scale, 0) }] : []),
       ],
       extra: h("p", { class: "prose small", style: { marginTop: "10px" } },
         `Peeking rates from ${pk.n_sims} null runs` +
         (pk.mc_se_at_alpha != null ? ` (simulation error about ±${(100 * 1.96 * pk.mc_se_at_alpha).toFixed(1)} pp around a nominal 5%)` : "") +
-        `. Estimator check over ${mc.n_sims} redraws at the true effect: bias ${pp(mc.unadj.bias, 2)}, CI coverage ${pct(mc.unadj.ci_coverage, 1)}, power ${pct(mc.unadj.power, 0)}.`),
+        `. Estimator check over ${mc.n_sims} redraws at the true effect: bias ${pp(mc.unadj.bias, 2)}, CI coverage ${pct(mc.unadj.ci_coverage, 1)}, significant vs zero ${pct(mc.unadj.power, 0)}${mc.decision_rule ? `, but SCALE only ${pct(mc.decision_rule.p_scale, 0)}` : ""}.`),
     });
 
-    return h("div", { class: "stack" }, notice, tiles, h("div", { class: "grid grid-2" }, effectCard, hteCard), h("div", { class: "grid grid-2" }, enrollCard, designCard), trustCard);
+    const dp = d.decision_power || [];
+    const planned = d.decision_power_planned_n;
+    const powerCard = !dp.length ? null : chartCard({
+      title: "Can this trial say SCALE? Power for the decision rule",
+      subtitle: `Share of 20,000 simulated trials per row at the achieved ${num(itt.n_t)} / ${num(itt.n_c)} accounts, by true effect. SCALE needs the lower 95% bound above the ${pp(econ.break_even_reduction)} break-even, not above zero.${planned ? ` At the planned ${num(ds.n_treatment)} per arm and a true ${pp(ds.mde_reduction, 0)}, P(scale) is ${pct(planned.p_scale, 0)}.` : ""}`,
+      draw: (el) => stackedHbar(el, {
+        keys: [{ label: "Stop", color: "var(--series-2)" }, { label: "Iterate", color: "var(--muted-mark)" }, { label: "Scale", color: "var(--series-1)" }],
+        rows: dp.map((r) => ({ label: `true ${r.true_reduction_pp.toFixed(r.true_reduction_pp % 1 ? 1 : 0)} pp`, parts: [r.p_stop, r.p_iterate, r.p_scale], strong: Math.abs(r.true_reduction_pp - 100 * ds.mde_reduction) < 1e-6 })),
+        ariaLabel: "Probability of stop, iterate and scale by true effect",
+      }),
+      tableColumns: [
+        { key: "true_reduction_pp", label: "True reduction", fmt: (v) => `${v} pp` },
+        { key: "p_scale", label: "Scale", num: true, fmt: (v) => pct(v, 1) },
+        { key: "p_iterate", label: "Iterate", num: true, fmt: (v) => pct(v, 1) },
+        { key: "p_stop", label: "Stop", num: true, fmt: (v) => pct(v, 1) },
+        { key: "p_significant_vs_zero", label: "CI excludes 0", num: true, fmt: (v) => pct(v, 1) },
+        { key: "n_per_arm_for_80pct_scale", label: "n per arm for 80% scale", num: true, fmt: (v) => (isNum(v) ? num(v) : "never") },
+        { key: "enrollment_weeks_needed", label: "Weeks at observed pace", num: true, fmt: (v) => (isNum(v) ? num(v) : "never") },
+      ],
+      tableRows: dp,
+      extra: h("p", { class: "prose small", style: { marginTop: "10px" } },
+        `Proving profit needs the effect to clear break-even by a margin the sample can resolve. At ~${num(d.observed_treated_per_week)} treated per week, a 3 pp effect would need years of enrollment; this design can confirm only effects of about 5 pp or more, or stop a program that does nothing. The Table view has the sample sizes.`),
+    });
+
+    const nt = d.calibration_near_threshold || [];
+    const cal = d.calibration || {};
+    const calCard = !nt.length ? null : card("Frozen model on later weeks: is the risk calibrated where it is used?",
+      `Calibrator fitted on the summer test weeks; checked on the experiment-period weeks it never saw. Call list: ${num(cal.topk_actual_per_week, 1)} actual vs ${num(cal.topk_expected_per_week, 1)} expected churners per week (ratio ${num(cal.topk_actual_over_expected, 2)}).`,
+      table([
+        { key: "group", label: "Accounts" },
+        { key: "account_weeks", label: "Account-weeks", num: true, fmt: (v) => num(v) },
+        { key: "predicted", label: "Predicted", num: true, fmt: (v) => pct(v, 1) },
+        { key: "actual", label: "Actual", num: true, fmt: (v) => pct(v, 1) },
+        { key: "actual / predicted", label: "Actual / predicted", num: true, fmt: (v) => num(v, 2) },
+      ], nt));
+
+    return h("div", { class: "stack" }, notice, tiles, h("div", { class: "grid grid-2" }, effectCard, hteCard), powerCard, h("div", { class: "grid grid-2" }, enrollCard, designCard), trustCard, calCard);
   }
 
   // ------------------------------------------------------------------ view: monitoring

@@ -32,11 +32,13 @@ p0 = design["baseline_churn"]  # estimated from the last closed weeks before lau
 
 # %% [markdown]
 # ## 1. What effect is worth detecting?
-# Outreach pays for itself when (reduction in churn) x (value of a saved account) > (cost per contact).
+# Outreach pays for itself when (reduction in churn per assigned account) x (value of a saved account) >
+# (cost per assigned account). The $15 is one outreach attempt, spent whether or not the account answers,
+# so it is charged to every treated account, matching the intent-to-treat effect.
 
 # %%
 be = break_even_reduction(ex["cost_per_contact"], ex["value_per_save"])
-print(f"cost per contact ${ex['cost_per_contact']:.0f}, value per save ${ex['value_per_save']:.0f}")
+print(f"cost per assigned account ${ex['cost_per_contact']:.0f}, value per save ${ex['value_per_save']:.0f}")
 print(f"break-even reduction = {100 * be:.1f} pp  ->  minimum worthwhile effect chosen: {100 * ex['mde_pp']:.0f} pp")
 
 # %% [markdown]
@@ -80,7 +82,13 @@ plt.show()
 
 # %%
 df = pd.read_csv(p.reports / "experiment" / "experiment_outcomes.csv", parse_dates=["assigned_week"])
-print(A.srm_check(df))
+# Treated counts are fixed by design each week (min(100, ceil(cohort / 2))), so instead of a pooled
+# 50:50 sample-ratio test, reconcile expected vs observed counts week by week.
+recon = A.assignment_reconciliation(df, assign, ex["treat_per_week"])
+print({k: v for k, v in recon.items() if k != "weekly"})
+perm = A.within_week_permutation(df, n_perm=1000)
+print("ITT randomization p (arms shuffled within weeks):", round(perm["itt_randomization_p"], 4))
+display(perm["balance"].round(3))
 itt = A.itt_effect(df)
 adj = A.regression_adjusted(df)
 pd.DataFrame([{"estimator": "ITT (Newcombe)", **{k: itt[k] for k in ("reduction", "ci_low", "ci_high", "p_value")}},
@@ -90,19 +98,30 @@ pd.DataFrame([{"estimator": "ITT (Newcombe)", **{k: itt[k] for k in ("reduction"
 # ## 5. Economics and decision
 
 # %%
+from IPython.display import Image, display
+
 econ = A.economics(itt, ex["cost_per_contact"], ex["value_per_save"])
 dec = A.decide(econ)
 print(f"saves per 100 contacts:          {econ['saves_per_100_contacts']:.1f}")
 print(f"cost per cancellation prevented: ${econ['cost_per_save']:.0f}  (95% CI ${econ['cost_per_save_ci'][0]:.0f} to {econ['cost_per_save_ci'][1]:.0f})")
-print(f"net value per contact:           ${econ['net_value_per_contact']:.2f}  (95% CI ${econ['net_value_ci'][0]:.2f} to ${econ['net_value_ci'][1]:.2f})")
+print(f"net value per assigned account:  ${econ['net_value_per_contact']:.2f}  (95% CI ${econ['net_value_ci'][0]:.2f} to ${econ['net_value_ci'][1]:.2f})")
 print(f"P(reduction > break-even):       {A.bayes_prob_exceeds(itt, be):.3f}")
 print("\nDECISION:", dec["verdict"])
 
 # %%
-from IPython.display import Image, display
-
 display(Image(str(p.figures / "experiment_effect.png")))
 display(Image(str(p.figures / "experiment_peeking.png")))
+
+# %% [markdown]
+# ## 6. Was this trial able to say SCALE at all?
+# The sample size above gives 80% power against **zero**. The decision rule needs the lower bound above
+# the **2.5 pp break-even**. Simulate how often the rule says scale / iterate / stop at the achieved sample
+# size, across true effects.
+
+# %%
+summ = json.load(open(p.metrics / "experiment_summary.json"))
+display(pd.DataFrame(summ["decision_power"]).round(3))
+display(Image(str(p.figures / "experiment_decision_power.png")))
 
 # %% [markdown]
 # ## Heterogeneity (exploratory)

@@ -62,15 +62,20 @@ class UsageDropRule:
         return s + (30 - logins) / 1e4 + tiebreak
 
 
-def select_rule(val: pd.DataFrame, k: int) -> tuple[UsageDropRule, list[dict]]:
-    """Pick the rule variant with the best mean weekly precision@k on validation weeks."""
+def select_rule(
+    val: pd.DataFrame, k: int, label_col: str = "churn_30d"
+) -> tuple[UsageDropRule, list[dict]]:
+    """Pick the rule variant with the best mean weekly precision@k on validation weeks.
+
+    `val` should already be restricted to the accounts the list may contain, and `label_col` should
+    be the outcome the list is for, so the rule is tuned on the same target as the models."""
     from churnlab.evaluation.metrics import summarize, weekly_metrics
 
     log = []
     for v in VARIANTS:
         rule = UsageDropRule(v)
-        t = val[["scoring_date", "account_id", "churn_30d"]].assign(score=rule.predict_score(val))
-        s = summarize(weekly_metrics(t, "score", k))
+        t = val[["scoring_date", "account_id", label_col]].assign(score=rule.predict_score(val))
+        s = summarize(weekly_metrics(t, "score", k, label_col=label_col))
         log.append(
             {
                 "params": {"variant": v},

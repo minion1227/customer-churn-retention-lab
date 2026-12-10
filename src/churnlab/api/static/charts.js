@@ -387,6 +387,52 @@
     });
   }
 
+  // ------------------------------------------------------------------ stacked horizontal bars
+  /* Shares that add up to 1 per row. o: {keys:[{label,color}], rows:[{label,parts:[..],strong}],
+   *     format, ariaLabel}. 2px surface gap between segments; direct % labels on wide segments. */
+  function stackedHbar(container, o) {
+    container.appendChild(legend(o.keys.map((k) => ({ label: k.label, color: k.color, kind: "rect" }))));
+    const wrap = h("div", { class: "chart" });
+    container.appendChild(wrap);
+    const fmt = o.format || ((v) => `${Math.round(v * 100)}%`);
+    mount(wrap, (W) => {
+      const rowH = 30, thick = 18;
+      const labelW = Math.min(200, Math.max(...o.rows.map((r) => r.label.length)) * 7 + 16);
+      const m = { t: 4, r: 8, b: 22, l: labelW };
+      const H = m.t + o.rows.length * rowH + m.b;
+      const sx = (v) => m.l + v * (W - m.l - m.r);
+      const root = svg("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "list", "aria-label": o.ariaLabel || "stacked bars" }, wrap);
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        svg("line", { class: t === 0 ? "axis-line" : "grid-line", x1: sx(t), x2: sx(t), y1: m.t, y2: H - m.b }, root);
+        svg("text", { x: sx(t), y: H - m.b + 16, "text-anchor": t === 0 ? "start" : t === 1 ? "end" : "middle", text: `${t * 100}%` }, root);
+      }
+      o.rows.forEach((r, i) => {
+        const y = m.t + i * rowH + (rowH - thick) / 2;
+        const desc = o.keys.map((k, j) => `${k.label} ${fmt(r.parts[j])}`).join(", ");
+        const g = svg("g", { tabindex: 0, role: "listitem", "aria-label": `${r.label}: ${desc}` }, root);
+        svg("text", { class: "row-label", x: 0, y: y + thick / 2 + 4, text: r.label, style: r.strong ? { fontWeight: 700 } : {} }, g);
+        let acc = 0;
+        const segs = [];
+        r.parts.forEach((v, j) => {
+          if (!(v > 0)) return;
+          const x0 = sx(acc) + (acc > 0 ? 1 : 0), x1 = sx(acc + v) - (acc + v < 0.9999 ? 1 : 0);
+          acc += v;
+          if (x1 - x0 < 0.5) return;
+          segs.push(svg("rect", { class: "bar-h", x: x0, y, width: x1 - x0, height: thick, rx: 2, style: { fill: o.keys[j].color, animationDelay: `${i * 60}ms` } }, g));
+          if (x1 - x0 > 34) svg("text", { class: "seg-label", x: (x0 + x1) / 2, y: y + thick / 2 + 4, "text-anchor": "middle", text: fmt(v) }, g);
+        });
+        const band = svg("rect", { class: "bar-hit", x: 0, y: m.t + i * rowH, width: W, height: rowH }, g);
+        const rows = o.keys.map((k, j) => ({ color: k.color, value: fmt(r.parts[j]), label: k.label }));
+        const on = (e) => { segs.forEach((s) => s.classList.add("mark-hover")); showTip(e && e.clientX !== undefined ? e : g.getBoundingClientRect(), r.label, rows); };
+        const off = () => { segs.forEach((s) => s.classList.remove("mark-hover")); hideTip(); };
+        band.addEventListener("pointermove", on);
+        band.addEventListener("pointerleave", off);
+        g.addEventListener("focus", () => on());
+        g.addEventListener("blur", off);
+      });
+    });
+  }
+
   // ------------------------------------------------------------------ table twin
   /* columns: [{key,label,num,fmt}] */
   function table(columns, rows) {
@@ -425,5 +471,5 @@
     return card;
   }
 
-  window.Charts = { h, lineChart, dotWhisker, hbar, columns, table, chartCard, showTip, hideTip, fmtShortDate, fmtLongDate, fmtMonthYear };
+  window.Charts = { h, lineChart, dotWhisker, hbar, stackedHbar, columns, table, chartCard, showTip, hideTip, fmtShortDate, fmtLongDate, fmtMonthYear };
 })();
