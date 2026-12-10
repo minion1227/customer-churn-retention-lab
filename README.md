@@ -298,11 +298,11 @@ The dashboard's photographs come from the [NASA Image and Video Library](https:/
 
 | Where | Image | Credit |
 |---|---|---|
-| Highlights: this week | City lights of North America from the ISS ([iss070e062746](https://images.nasa.gov/details/iss070e062746)) | NASA JSC |
-| Highlights: models | "Discover" supercomputer, NASA Center for Climate Simulation ([GSFC_20171208_Archive_e002027](https://images.nasa.gov/details/GSFC_20171208_Archive_e002027)) | NASA Goddard |
-| Highlights: leakage audit | Perpetual Ocean, Gulf Stream currents ([GSFC_20171208_Archive_e001761](https://images.nasa.gov/details/GSFC_20171208_Archive_e001761)) | NASA Goddard Scientific Visualization Studio |
-| Highlights: experiment | Aurora borealis from the ISS ([iss043e059141](https://images.nasa.gov/details/iss043e059141)) | NASA JSC, Samantha Cristoforetti |
-| Highlights: monitoring | Hyperwall II data wall, NASA Ames ([ARC-2008-ACD08-0147-035](https://images.nasa.gov/details/ARC-2008-ACD08-0147-035)) | NASA Ames, Dominic Hart |
+| Highlights: this week | The "Discover" supercomputer, NASA Center for Climate Simulation ([GSFC_20151001_2015-17981_264-268](https://images.nasa.gov/details/GSFC_20151001_2015-17981_264-268)) | NASA Goddard, Bill Hrybyk |
+| Highlights: models | The Pleiades supercomputer, NASA Advanced Supercomputing facility ([ARC-2008-ACD08-0272-005](https://images.nasa.gov/details/ARC-2008-ACD08-0272-005)) | NASA Ames, Dominic Hart |
+| Highlights: leakage audit | Pleiades tape-storage library ([ACD15-0062-021](https://images.nasa.gov/details/ACD15-0062-021)) | NASA Ames, Dominic Hart |
+| Highlights: experiment | Simulation results on the NAS hyperwall, cropped ([ARC-2007-ACD07-0064-007](https://images.nasa.gov/details/ARC-2007-ACD07-0064-007)) | NASA Ames, Eric James |
+| Highlights: monitoring | Hubble operations control room, telemetry consoles ([GSFCRR2021071551](https://images.nasa.gov/details/GSFCRR2021071551)) | NASA Goddard, Rebecca Roth |
 | Page background (dark) | The Milky Way over Earth's limb ([iss060e022358](https://images.nasa.gov/details/iss060e022358)) | NASA JSC |
 | Page background (light) | Clouds around Mount Kilimanjaro from the ISS ([iss071e378517](https://images.nasa.gov/details/iss071e378517)) | NASA JSC |
 

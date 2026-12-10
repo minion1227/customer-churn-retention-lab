@@ -875,10 +875,10 @@ a.chip:hover { text-decoration: none; filter: brightness(1.05); }
    NASA images (public domain; credits in README.md). url()s resolve next to this stylesheet, which the
    dashboard serves from /static/ and the static site from its root, so img/ sits beside app.css in both. */
 .car-photo[data-photo="week"] { background-image: url("img/week.webp"); }
-.car-photo[data-photo="models"] { background-image: url("img/models.webp"); background-position: center 60%; }
+.car-photo[data-photo="models"] { background-image: url("img/models.webp"); }
 .car-photo[data-photo="leakage"] { background-image: url("img/leakage.webp"); }
 .car-photo[data-photo="experiment"] { background-image: url("img/experiment.webp"); }
-.car-photo[data-photo="monitoring"] { background-image: url("img/monitoring.webp"); background-position: center 40%; }
+.car-photo[data-photo="monitoring"] { background-image: url("img/monitoring.webp"); }
 
 /* the page background: clouds from orbit on ivory, the Milky Way over Earth's limb at night;
    strongest at the top of the window and gone by the lower third, so tables and charts sit on plain paper */
