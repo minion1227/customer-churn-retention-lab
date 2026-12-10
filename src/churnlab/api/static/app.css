@@ -273,14 +273,6 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .search:focus-within { border-color: var(--gold); box-shadow: 0 0 0 4px var(--accent-soft); }
 .search svg { width: 17px; height: 17px; fill: none; stroke: var(--text-secondary); stroke-width: 2; stroke-linecap: round; flex-shrink: 0; }
 .search input { border: 0; outline: 0; background: transparent; color: inherit; font: inherit; font-weight: 500; width: 100%; }
-.badge-synthetic {
-  display: inline-flex; align-items: center; gap: 7px;
-  font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
-  padding: 8px 13px; border-radius: 999px;
-  background: var(--surface-1); color: var(--text-secondary); white-space: nowrap; border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow);
-}
-.badge-synthetic::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--foil); box-shadow: 0 0 0 3px var(--accent-soft); }
 .icon-btn {
   display: grid; place-items: center; width: 42px; height: 42px;
   border-radius: 12px; border: 1px solid var(--border-strong);
@@ -317,7 +309,10 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .sidebar::after { display: none; }
   .nav { flex-direction: row; flex-wrap: wrap; }
   .nav a[aria-current="page"]::before { display: none; }
-  .nav-label, .sidebar-foot { display: none; }
+  .nav-label { display: none; }
+  /* the "synthetic data" notice stays visible on narrow screens, as a compact full-width line */
+  .sidebar-foot { margin-top: 0; flex-basis: 100%; padding: 10px 12px; font-size: 12px; }
+  .sidebar-foot p { margin-top: 4px; }
   .topbar-inner, .view { padding-left: 16px; padding-right: 16px; }
   .grid-hero { grid-template-columns: 1fr; }
 }
