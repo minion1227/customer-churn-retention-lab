@@ -8,6 +8,8 @@
 (function () {
   "use strict";
   const realFetch = window.fetch.bind(window);
+  // shard count written into the page by the build, so an account's shard and meta.json download together
+  const SHARDS = Number((document.currentScript && document.currentScript.dataset.shards) || 0);
   const DATA = new URL("data/", document.baseURI).href;
   const files = new Map();
 
@@ -41,9 +43,11 @@
   const badWeek = (loc, w) => invalid(loc, `invalid week '${w}': expected a date as YYYY-MM-DD`, w);
 
   async function account(id) {
+    const shardOf = (n) => `accounts/${Number(BigInt(id) % BigInt(n))}.json`;
+    const early = SHARDS ? load(shardOf(SHARDS)) : null;  // starts before meta.json arrives
     const meta = await load("meta.json");
     if (!meta) throw new Error("data/meta.json is missing from this site");
-    const shard = await load(`accounts/${Number(BigInt(id) % BigInt(meta.shards))}.json`);
+    const shard = await (SHARDS === meta.shards ? early : load(shardOf(meta.shards)));
     const a = shard && shard.accounts[String(BigInt(id))];
     if (!a) return null;
     const f = Object.fromEntries(shard.fields.map((name, i) => [name, i]));
@@ -68,6 +72,7 @@
     const hit = await account(id);
     if (!hit) return notInDemo(id, await load("meta.json"));
     const { a, rows } = hit;
+    load(`week/${a.last_week}.json`);  // the account page asks for this week's details next
     return reply({
       account_id: Number(id),
       profile: a.profile,
@@ -85,6 +90,7 @@
 
   // GET /accounts/{id}?week=   (reasons are exported for the weeks the account was on the call list)
   async function risk(id, week) {
+    if (week) load(`week/${week}.json`);  // in parallel with the account's shard
     const hit = await account(id);
     if (!hit) return notInDemo(id, await load("meta.json"));
     // no ?week= means the latest scoring Monday overall, as in the API (not this account's last week)

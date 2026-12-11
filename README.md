@@ -409,4 +409,9 @@ The dashboard's photographs come from the [NASA Image and Video Library](https:/
 | Page background (dark) | Rows of the Pleiades supercomputer ([ACD15-0062-004](https://images.nasa.gov/details/ACD15-0062-004)) | NASA Ames, Dominic Hart |
 | Page background (light) | An aisle of the Pleiades supercomputer ([ARC-2008-ACD08-0272-008](https://images.nasa.gov/details/ARC-2008-ACD08-0272-008)) | NASA Ames, Dominic Hart |
 
+**Fonts:** [Inter](https://github.com/rsms/inter), [Roboto](https://github.com/googlefonts/roboto-classic) and
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), Latin subsets served with the dashboard
+([`src/churnlab/api/static/fonts/`](src/churnlab/api/static/fonts/)) under the SIL Open Font License 1.1
+(licence texts alongside).
+
 License: MIT. All data in this repository is synthetic.

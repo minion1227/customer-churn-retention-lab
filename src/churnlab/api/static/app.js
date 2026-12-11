@@ -217,13 +217,24 @@
   }
 
   // A soft light that follows the pointer across cards (pointer devices only).
+  // The glow is a small layer of its own (.spot-layer, added on first hover) moved with a transform at
+  // most once per frame: no restyle or repaint of the card. The carousel keeps its fixed glow.
   if (matchMedia("(hover: hover)").matches) {
+    let spot = null, sx = 0, sy = 0, raf = 0;
     document.addEventListener("pointermove", (e) => {
       const c = e.target.closest && e.target.closest(".card");
-      if (!c) return;
-      const r = c.getBoundingClientRect();
-      c.style.setProperty("--mx", `${e.clientX - r.left}px`);
-      c.style.setProperty("--my", `${e.clientY - r.top}px`);
+      if (!c || c.classList.contains("carousel")) return;
+      spot = c; sx = e.clientX; sy = e.clientY;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (!spot._glow) {
+          spot._glow = h("i");
+          spot.prepend(h("span", { class: "spot-layer", "aria-hidden": "true" }, spot._glow));
+        }
+        const r = spot.getBoundingClientRect();
+        spot._glow.style.transform = `translate3d(${Math.round(sx - r.left)}px, ${Math.round(sy - r.top)}px, 0)`;
+      });
     }, { passive: true });
   }
 
@@ -237,7 +248,7 @@
   function carousel(label) {
     const DUR = 7000;
     const slides = [];
-    let idx = 0, timer = null, hover = false, userPaused = !motionOK(), shown = false;
+    let idx = 0, timer = null, warm = null, hover = false, userPaused = !motionOK(), shown = false;
     const iconBtn = (cls, aria, svgMarkup) => { const b = h("button", { class: `car-btn ${cls}`, type: "button", "aria-label": aria }); b.innerHTML = svgMarkup; return b; };
     const track = h("div", { class: "car-track", "aria-live": "off" });
     const dots = h("div", { class: "car-dots", role: "group", "aria-label": "Choose a highlight" });
@@ -261,6 +272,7 @@
         const on = i === idx;
         s.el.classList.toggle("active", on);
         s.photo.classList.toggle("active", on);
+        if (on) s.photo.classList.add("load");  // its picture downloads only once it is shown
         s.el.setAttribute("aria-label", `${i + 1} of ${slides.length}`);
         s.el.inert = !on;
         s.dot.setAttribute("aria-current", on ? "true" : "false");
@@ -273,12 +285,15 @@
     }
     function schedule() {
       clearTimeout(timer);
+      clearTimeout(warm);
       fill.classList.remove("run");
       void fill.offsetWidth;  // restart the progress line
       if (running()) {
         fill.style.animationDuration = `${DUR}ms`;
         fill.classList.add("run");
         timer = setTimeout(() => { if (document.contains(root)) go(idx + 1); }, DUR);
+        // fetch the next slide's picture a few seconds before it is due
+        warm = setTimeout(() => { const n = slides[(idx + 1) % slides.length]; if (n) n.photo.classList.add("load"); }, DUR - 3500);
       }
       track.setAttribute("aria-live", running() ? "off" : "polite");
     }
@@ -404,6 +419,7 @@
     let sortKey = initialSort ? initialSort.key : null;
     let dir = initialSort ? initialSort.dir : 1;
     const tbody = h("tbody");
+    let drawn = false;
     const ths = columns.map((c) => {
       const th = h("th", { class: [c.num ? "num" : "", c.sort ? "sortable" : ""].join(" ").trim() || null, scope: "col", text: c.label });
       if (c.sort) {
@@ -430,6 +446,8 @@
           return (va > vb ? 1 : va < vb ? -1 : 0) * dir;
         });
       }
+      if (drawn) tbody.classList.add("redraw");  // a re-sort skips the bars' entrance animation
+      drawn = true;
       tbody.replaceChildren(...sorted.map((r) => {
         const tr = h("tr", onRow ? { class: "clickable", tabindex: 0, "aria-label": rowLabel ? rowLabel(r) : null } : {},
           columns.map((c) => {
@@ -527,6 +545,7 @@
         ? data.accounts.filter((a) => String(a.account_id).includes(q) || a.reasons.some((x) => x.toLowerCase().includes(q)) || a.plan.includes(q))
         : data.accounts;
       count.textContent = `Showing ${rows.length} of ${data.accounts.length} accounts`;
+      if (tableHolder.firstChild) tableHolder.classList.add("redraw");  // typing: no entrance animation
       tableHolder.replaceChildren(dataTable(cols, rows, {
         initialSort: { key: "rank", dir: 1 },
         onRow: (a) => { location.hash = `#/account/${a.account_id}?w=${week}`; },
@@ -1031,6 +1050,14 @@
   }
   let lastName = null;
   let token = 0;
+  // The first view waits (at most 1 s, alongside its data) for the three fonts, so it is laid out once
+  // with them rather than again when each one arrives.
+  let fontsReady = document.fonts && document.fonts.load
+    ? Promise.race([
+      Promise.all(["600 16px Inter", "800 40px Roboto", '600 12px "JetBrains Mono"'].map((f) => document.fonts.load(f))),
+      new Promise((r) => setTimeout(r, 1000)),
+    ]).catch(() => {})
+    : null;
   async function route() {
     const r = parseHash();
     const mine = ++token;
@@ -1042,6 +1069,7 @@
     Charts.hideTip();
     try {
       const node = await routes[r.name](r);
+      if (fontsReady) { await fontsReady; fontsReady = null; }
       if (mine !== token) return;
       view.replaceChildren(node);
       animateView(view);

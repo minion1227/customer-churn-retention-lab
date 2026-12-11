@@ -36,7 +36,8 @@ STATIC = Path(__file__).parent / "static"
 SHIM = Path(__file__).parent / "site" / "static-api.js"
 DEFAULT_SITE = PROJECT_ROOT / "_site"
 REPO_URL = "https://github.com/minion1227/customer-churn-retention-lab"
-SHARDS = 64
+# ~23 KB gzipped each: opening an account downloads one shard, so smaller is faster
+SHARDS = 256
 # the field order of /api/week/{week} accounts, so a static answer is byte-for-byte the API's shape
 WEEK_FIELDS = [
     "rank",
@@ -148,14 +149,30 @@ def _versioned(name: str, src: Path) -> str:
     return f"{name}?v={hashlib.sha256(src.read_bytes()).hexdigest()[:10]}"
 
 
-def page_html() -> str:
-    """The dashboard's index.html with relative, content-hashed assets and the shim loaded first."""
+def page_html(preload: list[str] | None = None, shards: int | None = None) -> str:
+    """The dashboard's index.html with relative, content-hashed assets and the shim loaded first.
+
+    `preload`: data files (under data/) the browser should start downloading with the page, before any
+    script runs (the landing view's weeks index and latest list). `shards`: the account shard count,
+    so the shim can fetch an account's shard without waiting for meta.json first."""
     html = (STATIC / "index.html").read_text(encoding="utf-8")
+    hints = "".join(
+        f'  <link rel="preload" href="data/{name}" as="fetch" crossorigin>\n'
+        for name in preload or []
+    )
+    shim_attrs = f' data-shards="{shards}"' if shards else ""
+    if html.count('href="/static/fonts/') != 3:
+        raise ValueError("index.html changed: expected three font preloads under /static/fonts/")
+    html = html.replace('href="/static/fonts/', 'href="fonts/')
     swaps = [
+        (
+            '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
+            '<meta name="viewport" content="width=device-width, initial-scale=1">\n' + hints,
+        ),
         ('href="/static/app.css"', f'href="{_versioned("app.css", STATIC / "app.css")}"'),
         (
             '<script src="/static/charts.js"></script>',
-            f'<script src="{_versioned("static-api.js", SHIM)}"></script>\n'
+            f'<script src="{_versioned("static-api.js", SHIM)}"{shim_attrs}></script>\n'
             f'  <script src="{_versioned("charts.js", STATIC / "charts.js")}"></script>',
         ),
         (
@@ -213,10 +230,12 @@ def build(out: Path = DEFAULT_SITE, bundle: Path = BUNDLE) -> dict:
 
     for name in ["app.css", "charts.js", "app.js"]:
         shutil.copy2(STATIC / name, out / name)
-    if (STATIC / "img").is_dir():  # photos; app.css refers to them as img/<name>, next to itself
-        shutil.copytree(STATIC / "img", out / "img")
+    for sub in ["img", "fonts"]:  # photos and fonts; app.css refers to them next to itself
+        if (STATIC / sub).is_dir():
+            shutil.copytree(STATIC / sub, out / sub)
     shutil.copy2(SHIM, out / "static-api.js")
-    (out / "index.html").write_text(page_html(), encoding="utf-8")
+    landing = ["weeks.json", f"week/{meta['latest']}.json", "meta.json"]
+    (out / "index.html").write_text(page_html(landing, len(shards)), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")  # serve files as-is, no Jekyll pass
 
     files = [f for f in out.rglob("*") if f.is_file()]
