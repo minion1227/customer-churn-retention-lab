@@ -3,13 +3,19 @@
     churnlab build-site                       # demo/bundle/ + api/static/ -> _site/
     python -m http.server -d _site 8090       # preview it
 
-The dashboard's HTML, CSS and JavaScript are copied unchanged. One extra script, site/static-api.js,
-loads first and answers the dashboard's data requests (`/api/*`, `/accounts/{id}`) from JSON files
+The dashboard's HTML, CSS and JavaScript are used unchanged. One extra script, site/static-api.js,
+runs first and answers the dashboard's data requests (`/api/*`, `/accounts/{id}`) from JSON files
 written here, in the same shapes and with the same errors the FastAPI routes return.
 
+GitHub Pages takes about a second to answer each request from some places, however small the file, so
+the page is built to need only one: the stylesheet, the three scripts and the landing view's data
+(the weeks index, the latest list, meta.json) are written into index.html itself. Only the fonts and
+photos (requested as soon as the page's first bytes arrive) and other views' data are separate files.
+
 Layout of _site/
-  index.html, app.css, charts.js, app.js   the dashboard (asset URLs made relative, content-hashed)
-  static-api.js                            the request shim
+  index.html                               the dashboard, with app.css, the shim, charts.js, app.js and
+                                           the landing data inline
+  fonts/, img/                             the three fonts and the photos
   data/weeks.json                          GET /api/weeks
   data/week/<YYYY-MM-DD>.json              GET /api/week/{week}
   data/models.json, experiment.json, monitoring.json
@@ -20,7 +26,6 @@ Layout of _site/
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
 import shutil
@@ -145,48 +150,57 @@ def account_shards(bundle: Path, weeks: list[str], shards: int = SHARDS) -> list
     return out
 
 
-def _versioned(name: str, src: Path) -> str:
-    return f"{name}?v={hashlib.sha256(src.read_bytes()).hexdigest()[:10]}"
+def _inline(text: str, tag: str) -> str:
+    """Text to put between <tag> and </tag>: refuses anything that would end the element early."""
+    low = text.lower()
+    if f"</{tag}" in low or "<!--" in low:
+        raise ValueError(f"cannot inline: the text contains </{tag} or <!--")
+    return text.rstrip("\n")
 
 
-def page_html(preload: list[str] | None = None, shards: int | None = None) -> str:
-    """The dashboard's index.html with relative, content-hashed assets and the shim loaded first.
+def _json_for_html(obj) -> str:
+    """JSON safe inside <script>: every '<' is escaped (as \u003c, which JSON reads back as '<')."""
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c")
 
-    `preload`: data files (under data/) the browser should start downloading with the page, before any
-    script runs (the landing view's weeks index and latest list). `shards`: the account shard count,
-    so the shim can fetch an account's shard without waiting for meta.json first."""
+
+def page_html(data: dict[str, object] | None = None, shards: int | None = None) -> str:
+    """The dashboard's index.html as one self-contained page for the static site.
+
+    The stylesheet and scripts are written into the page, so the browser needs no second round trip
+    before it can draw. `data`: {file under data/: its JSON} for the shim to answer from without a
+    download (the landing view's files). `shards`: the account shard count, so the shim can fetch an
+    account's shard without waiting for meta.json first."""
     html = (STATIC / "index.html").read_text(encoding="utf-8")
-    hints = "".join(
-        f'  <link rel="preload" href="data/{name}" as="fetch" crossorigin>\n'
-        for name in preload or []
-    )
-    shim_attrs = f' data-shards="{shards}"' if shards else ""
     if html.count('href="/static/fonts/') != 3:
         raise ValueError("index.html changed: expected three font preloads under /static/fonts/")
     html = html.replace('href="/static/fonts/', 'href="fonts/')
+    css = _inline((STATIC / "app.css").read_text(encoding="utf-8"), "style")
+    shim_attrs = f' data-shards="{shards}"' if shards else ""
+    boot = (
+        f'<script type="application/json" id="site-data">{_json_for_html(data)}</script>\n  '
+        if data
+        else ""
+    )
+    scripts = [
+        f"<script{shim_attrs}>\n{_inline(SHIM.read_text(encoding='utf-8'), 'script')}\n</script>",
+        f"<script>\n{_inline((STATIC / 'charts.js').read_text(encoding='utf-8'), 'script')}\n</script>",
+        f"<script>\n{_inline((STATIC / 'app.js').read_text(encoding='utf-8'), 'script')}\n</script>",
+    ]
     swaps = [
+        ('<link rel="stylesheet" href="/static/app.css">', f"<style>\n{css}\n</style>"),
         (
-            '<meta name="viewport" content="width=device-width, initial-scale=1">\n',
-            '<meta name="viewport" content="width=device-width, initial-scale=1">\n' + hints,
+            '<script src="/static/charts.js"></script>\n  <script src="/static/app.js"></script>',
+            boot + "\n  ".join(scripts),
         ),
-        ('href="/static/app.css"', f'href="{_versioned("app.css", STATIC / "app.css")}"'),
+        ('href="/docs"', f'href="{REPO_URL}"'),
+        ('data-label="API reference"', 'data-label="Code and full API on GitHub"'),
         (
-            '<script src="/static/charts.js"></script>',
-            f'<script src="{_versioned("static-api.js", SHIM)}"{shim_attrs}></script>\n'
-            f'  <script src="{_versioned("charts.js", STATIC / "charts.js")}"></script>',
-        ),
-        (
-            '<script src="/static/app.js"></script>',
-            f'<script src="{_versioned("app.js", STATIC / "app.js")}"></script>',
+            '<span class="nav-text">API reference ↗</span>',
+            '<span class="nav-text">Code &amp; full API on GitHub ↗</span>',
         ),
         (
-            '<a href="/docs" target="_blank" rel="noopener">API reference ↗</a>',
-            f'<a href="{REPO_URL}" target="_blank" rel="noopener">Code &amp; full API on GitHub ↗</a>',
-        ),
-        (
-            "<p>All data is <strong>synthetic</strong>. Experiment outcomes are simulated.</p>",
-            "<p>All data is <strong>synthetic</strong>. Experiment outcomes are simulated. "
-            "A read-only snapshot of the pipeline's output.</p>",
+            "Experiment outcomes are simulated.</span>",
+            "Experiment outcomes are simulated. A read-only snapshot of the pipeline's output.</span>",
         ),
     ]
     for old, new in swaps:
@@ -228,14 +242,13 @@ def build(out: Path = DEFAULT_SITE, bundle: Path = BUNDLE) -> dict:
         data / "meta.json",
     )
 
-    for name in ["app.css", "charts.js", "app.js"]:
-        shutil.copy2(STATIC / name, out / name)
-    for sub in ["img", "fonts"]:  # photos and fonts; app.css refers to them next to itself
+    for sub in ["img", "fonts"]:  # photos and fonts; app.css (inline in index.html) refers to them
         if (STATIC / sub).is_dir():
             shutil.copytree(STATIC / sub, out / sub)
-    shutil.copy2(SHIM, out / "static-api.js")
+    # the landing view's data goes into the page too; the files stay for any later request
     landing = ["weeks.json", f"week/{meta['latest']}.json", "meta.json"]
-    (out / "index.html").write_text(page_html(landing, len(shards)), encoding="utf-8")
+    inline = {name: json.loads((data / name).read_text(encoding="utf-8")) for name in landing}
+    (out / "index.html").write_text(page_html(inline, len(shards)), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")  # serve files as-is, no Jekyll pass
 
     files = [f for f in out.rglob("*") if f.is_file()]

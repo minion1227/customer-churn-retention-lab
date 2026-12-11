@@ -15,11 +15,17 @@
   <script>
     // apply a saved theme before first paint (no flash)
     try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+    // and the sidebar's saved width and collapsed state (app.js keeps them in step afterwards)
+    try {
+      const s = JSON.parse(localStorage.getItem("sidebar") || "null"), d = document.documentElement;
+      if (s && Number.isFinite(s.w)) d.style.setProperty("--side-w-user", Math.min(400, Math.max(248, s.w)) + "px");
+      if (s && s.collapsed === true) d.dataset.side = "collapsed";
+    } catch (e) {}
   </script>
 </head>
 <body>
   <div class="shell viz-root">
-    <aside class="sidebar">
+    <aside class="sidebar" id="sidebar">
       <a class="brand" href="#/week">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 32 32"><defs><linearGradient id="brand-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5f3fc"/><stop offset=".5" stop-color="#22d3ee"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><rect width="32" height="32" rx="9"/><path d="M8 21l6-6 4 4 6-8"/></svg>
@@ -32,22 +38,31 @@
       <div>
       <p class="nav-label">Views</p>
       <nav class="nav" aria-label="Sections">
-        <a href="#/week" data-route="week"><span class="nav-ico" aria-hidden="true">
-          <svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h8"/></svg></span>This week's list</a>
-        <a href="#/account" data-route="account"><span class="nav-ico" aria-hidden="true">
-          <svg viewBox="0 0 20 20"><circle cx="10" cy="7" r="3"/><path d="M4 17c1-3.5 3.5-5 6-5s5 1.5 6 5"/></svg></span>Account lookup</a>
-        <a href="#/models" data-route="models"><span class="nav-ico" aria-hidden="true">
-          <svg viewBox="0 0 20 20"><path d="M3 16l4-5 3 3 6-8"/></svg></span>Model performance</a>
-        <a href="#/experiment" data-route="experiment"><span class="nav-ico" aria-hidden="true">
-          <svg viewBox="0 0 20 20"><path d="M8 3v5l-4 8h12l-4-8V3M7 3h6"/></svg></span>Retention experiment</a>
-        <a href="#/monitoring" data-route="monitoring"><span class="nav-ico" aria-hidden="true">
-          <svg viewBox="0 0 20 20"><path d="M2 10h4l2-5 4 10 2-5h4"/></svg></span>Monitoring</a>
+        <a href="#/week" data-route="week" data-label="This week's list"><span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h8"/></svg></span><span class="nav-text">This week's list</span></a>
+        <a href="#/account" data-route="account" data-label="Account lookup"><span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="7" r="3"/><path d="M4 17c1-3.5 3.5-5 6-5s5 1.5 6 5"/></svg></span><span class="nav-text">Account lookup</span></a>
+        <a href="#/models" data-route="models" data-label="Model performance"><span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><path d="M3 16l4-5 3 3 6-8"/></svg></span><span class="nav-text">Model performance</span></a>
+        <a href="#/experiment" data-route="experiment" data-label="Retention experiment"><span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><path d="M8 3v5l-4 8h12l-4-8V3M7 3h6"/></svg></span><span class="nav-text">Retention experiment</span></a>
+        <a href="#/monitoring" data-route="monitoring" data-label="Monitoring"><span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><path d="M2 10h4l2-5 4 10 2-5h4"/></svg></span><span class="nav-text">Monitoring</span></a>
       </nav>
       </div>
       <div class="sidebar-foot">
-        <a href="/docs" target="_blank" rel="noopener">API reference ↗</a>
-        <p>All data is <strong>synthetic</strong>. Experiment outcomes are simulated.</p>
+        <a class="foot-link" href="/docs" target="_blank" rel="noopener" data-label="API reference"><span class="foot-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/></svg></span><span class="nav-text">API reference ↗</span></a>
+        <p class="foot-note" data-label="All data is synthetic"><span class="foot-ico" aria-hidden="true">
+          <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5M10 6.2v.1"/></svg></span><span class="nav-text">All data is <strong>synthetic</strong>. Experiment outcomes are simulated.</span></p>
       </div>
+      <!-- collapse to an icon rail (or press [ ), and drag the edge to resize; both are remembered -->
+      <button id="side-toggle" class="side-toggle" type="button" aria-controls="sidebar" aria-expanded="true"
+              aria-label="Collapse sidebar" data-label="Collapse sidebar ( [ )">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5"/></svg>
+      </button>
+      <div id="side-resizer" class="side-resizer" role="separator" tabindex="0" aria-controls="sidebar"
+           aria-orientation="vertical" aria-label="Resize sidebar" aria-valuemin="248" aria-valuemax="400" aria-valuenow="256"></div>
     </aside>
 
     <div class="main">

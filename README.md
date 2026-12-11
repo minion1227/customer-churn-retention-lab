@@ -291,9 +291,11 @@ every week gets ignored.
 
 The same dashboard runs as a static site on GitHub Pages: **https://minion1227.github.io/customer-churn-retention-lab/**.
 Its HTML, CSS and JavaScript are the files in [`src/churnlab/api/static/`](src/churnlab/api/static/), unchanged.
-One extra script, [`static-api.js`](src/churnlab/api/site/static-api.js), loads first and answers the
+One extra script, [`static-api.js`](src/churnlab/api/site/static-api.js), runs first and answers the
 dashboard's `/api/*` requests from JSON files, with the same response shapes and errors as the FastAPI
-routes. So the hosted page needs no server and no model.
+routes. So the hosted page needs no server and no model. The build writes the stylesheet, the scripts
+and the landing view's data into `index.html`, so the first view needs one request (GitHub Pages can
+take about a second to answer each one).
 
 ```bash
 uv run churnlab export-demo   # refresh demo/bundle (7 MB, committed) from the full-run artifacts

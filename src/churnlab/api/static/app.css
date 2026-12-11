@@ -21,7 +21,7 @@
 .viz-root {
   color-scheme: light;
   --content-w: 1440px;            /* 1376px of content + 32px gutters */
-  --side-w: 256px;
+  --side-w: var(--side-w-user, 256px);   /* the user's dragged width, set on <html> */
   --display: Roboto, "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
   --page: #edf1f6;
@@ -279,7 +279,10 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   border-radius: 0 3px 3px 0; background: var(--beam);
   box-shadow: 0 0 12px rgba(103, 232, 249, 0.6);
 }
-.nav-ico { display: grid; place-items: center; width: 22px; }
+.nav-ico { display: grid; place-items: center; width: 22px; flex: none; }
+.nav .nav-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.brand-text { min-width: 0; overflow: hidden; }
+.brand-text strong, .brand-text small { overflow: hidden; text-overflow: ellipsis; }
 .nav-ico svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sidebar-foot {
   margin-top: auto; padding: 16px; font-size: 12.5px; color: var(--ink-muted);
@@ -288,6 +291,66 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
 .sidebar-foot a { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--signal-hi); }
 .sidebar-foot p { margin: 8px 0 0; line-height: 1.5; }
 .sidebar-foot strong { color: var(--ink-text); }
+.foot-ico { display: none; }
+.foot-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* collapse button: a round tab on the sidebar's edge, level with the logo */
+.side-toggle {
+  position: absolute; top: 36px; right: -13px; z-index: 2;
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0;
+  border-radius: 50%; border: 1px solid rgba(103, 232, 249, 0.38); cursor: pointer;
+  color: var(--ink-accent); background: var(--ink-1);
+  box-shadow: 0 4px 14px rgba(7, 11, 23, 0.35);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.side-toggle:hover { color: #fff; border-color: rgba(103, 232, 249, 0.8); background: var(--ink-2); }
+.side-toggle svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-side="collapsed"] .side-toggle svg { transform: rotate(180deg); }
+
+/* drag handle along the edge: a 10px strip, lit while hovered, focused or dragged */
+.side-resizer { position: absolute; top: 0; bottom: 0; right: -5px; width: 10px; z-index: 1; cursor: col-resize; touch-action: none; }
+.side-resizer::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px;
+  background: transparent; transition: background 0.15s 0.08s;
+}
+.side-resizer:hover::after, .side-resizer:focus-visible::after, .side-dragging .side-resizer::after { background: var(--signal-hi); }
+.side-resizer:focus-visible { outline: none; }
+.side-dragging, .side-dragging * { cursor: col-resize !important; user-select: none !important; }
+/* while dragging, charts scale with their card and redraw at the new width once the drag pauses */
+.side-dragging .chart svg { max-width: 100%; height: auto; }
+
+/* collapsed: a 72px rail of icons; names stay in the page for screen readers and show as tooltips */
+@media (min-width: 861px) {
+  :root[data-side="collapsed"] .viz-root { --side-w: 72px; }
+  :root[data-side="collapsed"] .sidebar { padding-left: 12px; padding-right: 12px; }
+  :root[data-side="collapsed"] .brand { justify-content: center; padding: 2px 0; }
+  :root[data-side="collapsed"] .brand-mark svg { width: 40px; height: 40px; }
+  :root[data-side="collapsed"] :is(.brand-text, .nav-text) {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+  }
+  :root[data-side="collapsed"] .nav-label { font-size: 0; gap: 0; padding: 0 6px; }
+  :root[data-side="collapsed"] .nav a { justify-content: center; gap: 0; padding: 11px 0; }
+  :root[data-side="collapsed"] .nav a[aria-current="page"]::before { left: -12px; }
+  :root[data-side="collapsed"] .sidebar-foot {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 8px 0; background: none; border: 0;
+  }
+  :root[data-side="collapsed"] .sidebar-foot :is(a, p) {
+    position: relative; display: grid; place-items: center; width: 40px; height: 40px; margin: 0;
+    border-radius: 12px; color: var(--ink-muted);
+  }
+  :root[data-side="collapsed"] .sidebar-foot a:hover { background: rgba(255, 255, 255, 0.045); color: var(--signal-hi); }
+  :root[data-side="collapsed"] .foot-ico { display: grid; }
+  /* tooltips on the rail: the item's name to its right */
+  :root[data-side="collapsed"] .sidebar [data-label]:is(:hover, :focus-visible)::after,
+  .side-toggle:is(:hover, :focus-visible)::after {
+    content: attr(data-label); position: absolute; left: calc(100% + 14px); top: 50%; transform: translateY(-50%);
+    padding: 6px 10px; border-radius: 8px; white-space: nowrap; pointer-events: none;
+    font: 600 12.5px/1.2 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none;
+    color: var(--ink-text); background: var(--ink-2); border: 1px solid var(--ink-line);
+    box-shadow: 0 8px 24px rgba(7, 11, 23, 0.35);
+  }
+}
 
 /* ---------------------------------------------------------------- topbar */
 .main { min-width: 0; display: flex; flex-direction: column; }
@@ -363,6 +426,7 @@ code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-siz
   .nav { flex-direction: row; flex-wrap: wrap; }
   .nav a[aria-current="page"]::before { display: none; }
   .nav-label { display: none; }
+  .side-toggle, .side-resizer { display: none; }   /* the sidebar is a top bar here: nothing to collapse or resize */
   /* the "synthetic data" notice stays visible on narrow screens, as a compact full-width line */
   .sidebar-foot { margin-top: 0; flex-basis: 100%; padding: 10px 12px; font-size: 12px; }
   .sidebar-foot p { margin-top: 4px; }

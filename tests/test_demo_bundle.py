@@ -95,15 +95,30 @@ def _load(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_site_page_loads_the_shim_first_with_relative_assets(site):
+def test_site_page_is_one_file_with_the_shim_first(site):
+    """index.html carries the stylesheet, the shim, charts.js and app.js (in that order) and the
+    landing data, so drawing the first view needs no request after the page itself."""
+    import re
+
+    from churnlab.api.static_site import SHIM, STATIC
+
     out, _, _ = site
     html = (out / "index.html").read_text(encoding="utf-8")
-    assert "/static/" not in html and 'href="/docs"' not in html  # Pages serves from a subpath
+    assert '="/static/' not in html and 'href="/docs"' not in html  # Pages serves from a subpath
+    assert not re.search(r'<script[^>]*\ssrc=|<link[^>]*rel="stylesheet"', html)
+    assert (STATIC / "app.css").read_text(encoding="utf-8").strip() in html
     shim, charts, app = (
-        html.index(f'src="{n}?v=') for n in ["static-api.js", "charts.js", "app.js"]
+        html.index(f.read_text(encoding="utf-8").strip())
+        for f in [SHIM, STATIC / "charts.js", STATIC / "app.js"]
     )
     assert shim < charts < app
-    for name in ["app.css", "charts.js", "app.js", "static-api.js", ".nojekyll"]:
+    boot = re.search(r'<script type="application/json" id="site-data">(.*?)</script>', html, re.S)
+    assert boot and html.index(boot.group(0)) < shim
+    landing = json.loads(boot.group(1))
+    assert {"weeks.json", "meta.json"} <= set(landing)
+    for name, body in landing.items():  # the same answers the data files give
+        assert body == _load(out / "data" / name), name
+    for name in ["fonts/inter-latin.woff2", ".nojekyll"]:
         assert (out / name).exists(), name
 
 

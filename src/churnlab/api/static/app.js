@@ -1050,12 +1050,13 @@
   }
   let lastName = null;
   let token = 0;
-  // The first view waits (at most 1 s, alongside its data) for the three fonts, so it is laid out once
-  // with them rather than again when each one arrives.
+  // The first view waits (alongside its data) for the three fonts, so it is laid out once with them rather
+  // than again when each one arrives: on a slow phone that second layout costs more than a second. The
+  // wait ends at the latest 3 s after the page started loading, so a missing font never holds the page.
   let fontsReady = document.fonts && document.fonts.load
     ? Promise.race([
       Promise.all(["600 16px Inter", "800 40px Roboto", '600 12px "JetBrains Mono"'].map((f) => document.fonts.load(f))),
-      new Promise((r) => setTimeout(r, 1000)),
+      new Promise((r) => setTimeout(r, Math.max(0, 3000 - performance.now()))),
     ]).catch(() => {})
     : null;
   async function route() {
@@ -1098,6 +1099,98 @@
     const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
     root.dataset.theme = dark ? "light" : "dark";
     try { localStorage.setItem("theme", root.dataset.theme); } catch (e) { /* private mode */ }
+  });
+
+  // ------------------------------------------------------------------ sidebar: collapse to icons, drag to resize
+  // The head script in index.html applies the saved state before first paint; this keeps it in step.
+  const SIDE_MIN = 248, SIDE_MAX = 400, SIDE_DEFAULT = 256, RAIL = 72;
+  const SNAP = 150;  // dragged narrower than this, the sidebar collapses to the icon rail
+  const html = document.documentElement;
+  const sideToggle = document.getElementById("side-toggle");
+  const resizer = document.getElementById("side-resizer");
+  const wide = matchMedia("(min-width: 861px)");
+  const shell = document.querySelector(".shell");
+  const ambient = document.querySelector(".ambient");
+  const clampSide = (w) => Math.round(Math.min(SIDE_MAX, Math.max(SIDE_MIN, w)));
+  const isCollapsed = () => html.dataset.side === "collapsed";
+  let sideW = clampSide(parseFloat(html.style.getPropertyValue("--side-w-user")) || SIDE_DEFAULT);
+  function setSide(w, collapsed) {
+    sideW = clampSide(w);  // the expanded width, kept while collapsed so expanding returns to it
+    html.style.setProperty("--side-w-user", `${sideW}px`);
+    if (collapsed) html.dataset.side = "collapsed";
+    else delete html.dataset.side;
+    const label = collapsed ? "Expand sidebar" : "Collapse sidebar";
+    sideToggle.setAttribute("aria-expanded", String(!collapsed));
+    sideToggle.setAttribute("aria-label", label);
+    sideToggle.dataset.label = `${label} ( [ )`;
+    resizer.setAttribute("aria-valuenow", String(collapsed ? SIDE_MIN : sideW));
+    resizer.setAttribute("aria-valuetext", collapsed ? "collapsed to icons" : `${sideW} pixels`);
+  }
+  function saveSide() {
+    try { localStorage.setItem("sidebar", JSON.stringify({ w: sideW, collapsed: isCollapsed() })); } catch (e) { /* private mode */ }
+  }
+  const toggleSide = () => { setSide(sideW, !isCollapsed()); saveSide(); Charts.hideTip(); };
+  setSide(sideW, isCollapsed());
+  sideToggle.addEventListener("click", toggleSide);
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "[" || e.ctrlKey || e.metaKey || e.altKey || !wide.matches) return;
+    const t = e.target;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    e.preventDefault();
+    toggleSide();
+  });
+  resizer.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0 || !wide.matches) return;
+    e.preventDefault();
+    resizer.setPointerCapture(e.pointerId);
+    html.classList.add("side-dragging");
+    const startX = e.clientX, startW = isCollapsed() ? RAIL : sideW;
+    let x = startX, frame = 0;
+    // While dragging, the width goes straight onto the three things that use it. Changing --side-w-user
+    // on <html> would make the browser restyle every element on the page on every move.
+    const live = [
+      [shell, "gridTemplateColumns", (w) => `${w}px minmax(0, 1fr)`],
+      [shell, "boxShadow", (w) => (wide.matches ? `inset ${w}px 0 0 var(--ink-2)` : "")],
+      [ambient, "left", (w) => `${w}px`],
+    ];
+    const apply = () => {
+      frame = 0;
+      const w = startW + (x - startX);
+      if ((w < SNAP) !== isCollapsed()) setSide(sideW, w < SNAP);  // crossing into or out of the rail
+      if (w >= SNAP) {
+        sideW = clampSide(w);
+        for (const [el, prop, val] of live) el.style[prop] = val(sideW);
+      } else for (const [el, prop] of live) el.style[prop] = "";
+    };
+    const move = (ev) => { x = ev.clientX; if (!frame) frame = requestAnimationFrame(apply); };
+    const end = () => {
+      if (frame) { cancelAnimationFrame(frame); apply(); }
+      setSide(sideW, isCollapsed());  // hand the width back to the stylesheet
+      for (const [el, prop] of live) el.style[prop] = "";
+      html.classList.remove("side-dragging");
+      resizer.removeEventListener("pointermove", move);
+      resizer.removeEventListener("pointerup", end);
+      resizer.removeEventListener("pointercancel", end);
+      saveSide();
+    };
+    resizer.addEventListener("pointermove", move);
+    resizer.addEventListener("pointerup", end);
+    resizer.addEventListener("pointercancel", end);
+  });
+  resizer.addEventListener("dblclick", () => { setSide(SIDE_DEFAULT, false); saveSide(); });  // back to the default
+  resizer.addEventListener("keydown", (e) => {
+    const step = e.shiftKey ? 48 : 16;
+    const now = isCollapsed() ? RAIL : sideW;
+    let next;
+    if (e.key === "ArrowLeft") next = now - step;
+    else if (e.key === "ArrowRight") next = isCollapsed() ? sideW : now + step;
+    else if (e.key === "Home") next = SIDE_MIN;
+    else if (e.key === "End") next = SIDE_MAX;
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSide(); return; }
+    else return;
+    e.preventDefault();
+    setSide(next < SIDE_MIN ? sideW : next, next < SIDE_MIN);  // past the minimum, it collapses
+    saveSide();
   });
 
   route();

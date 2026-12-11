@@ -12,6 +12,11 @@
   const SHARDS = Number((document.currentScript && document.currentScript.dataset.shards) || 0);
   const DATA = new URL("data/", document.baseURI).href;
   const files = new Map();
+  // the landing view's files, written into the page by the build: answered without a download
+  try {
+    const boot = document.getElementById("site-data");
+    if (boot) for (const [name, body] of Object.entries(JSON.parse(boot.textContent))) files.set(name, Promise.resolve(body));
+  } catch (e) { /* fall back to downloading them */ }
 
   function load(name) {
     if (!files.has(name)) {

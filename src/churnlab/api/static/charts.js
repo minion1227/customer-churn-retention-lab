@@ -100,7 +100,14 @@
       el.replaceChildren();
       draw(w);
     };
-    const ro = new ResizeObserver(render);
+    // While the sidebar is being dragged, wait until the width settles (CSS scales the old drawing meanwhile)
+    // instead of redrawing every chart on every frame.
+    let settle = 0;
+    const ro = new ResizeObserver(() => {
+      clearTimeout(settle);
+      if (document.documentElement.classList.contains("side-dragging")) settle = setTimeout(render, 150);
+      else render();
+    });
     ro.observe(el);
     render();
   }
