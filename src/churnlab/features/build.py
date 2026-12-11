@@ -22,12 +22,22 @@ SOURCE_TABLES = [
 PIPELINE = ["01_scoring_dates.sql", "02_population.sql", "03_labels.sql", "04_features.sql"]
 
 
+def extra_tables(cfg: Config) -> list[str]:
+    """Dataset-specific source tables (config `scoring.extra_tables`, e.g. KKBox's member_events)."""
+    return list(cfg["scoring"].get("extra_tables", []) or [])
+
+
+def extra_sql(cfg: Config) -> list[str]:
+    """Dataset-specific feature SQL run after the shared pipeline (config `scoring.extra_sql`)."""
+    return list(cfg["scoring"].get("extra_sql", []) or [])
+
+
 def connect(
-    raw_dir: Path, tables: dict[str, pd.DataFrame] | None = None
+    raw_dir: Path, tables: dict[str, pd.DataFrame] | None = None, extra: list[str] | None = None
 ) -> duckdb.DuckDBPyConnection:
     """In-memory DuckDB with one view per source table (from parquet or given DataFrames)."""
     con = duckdb.connect()
-    for name in SOURCE_TABLES:
+    for name in SOURCE_TABLES + list(extra or []):
         if tables is not None:
             con.register(f"_{name}_df", tables[name])
             con.execute(f"CREATE OR REPLACE VIEW {name} AS SELECT * FROM _{name}_df")
@@ -59,7 +69,7 @@ def build_snapshots(
     cfg: Config, con: duckdb.DuckDBPyConnection, with_leaky: bool = False
 ) -> pd.DataFrame:
     params = sql_params(cfg)
-    for name in PIPELINE:
+    for name in PIPELINE + extra_sql(cfg):
         run_sql_file(con, name, params)
     if with_leaky:
         run_sql_file(con, "90_leaky_features.sql", params)
@@ -87,11 +97,22 @@ def build_snapshots(
         }
         snap = snap[snap["in_dunning"] == 0].reset_index(drop=True)
         snap.attrs["lapsed_excluded"] = excluded
+    if cfg["scoring"].get("exclude_pending_cancel", False):
+        # A cancellation recorded before the Monday is already known: route it to a save desk, not
+        # the model (the synthetic world's population rule does the same with cancel_requested_at).
+        done = snap[snap["label_complete"]]
+        pend = done[done["pending_cancel"] == 1]
+        snap.attrs["pending_cancel_excluded"] = {
+            "rows": int(len(pend)),
+            "churn_rate": float(pend["churn_30d"].mean()) if len(pend) else None,
+            "churn_rate_kept": float(done.loc[done["pending_cancel"] == 0, "churn_30d"].mean()),
+        }
+        snap = snap[snap["pending_cancel"] == 0].reset_index(drop=True)
     cal = cfg.calendar
     snap["block"] = snap["scoring_date"].dt.date.map(cal.assign_block)
     return snap
 
 
 def build_from_parquet(cfg: Config, raw_dir: Path | None = None) -> pd.DataFrame:
-    con = connect(raw_dir or cfg.path_of("raw_dir"))
+    con = connect(raw_dir or cfg.path_of("raw_dir"), extra=extra_tables(cfg))
     return build_snapshots(cfg, con)

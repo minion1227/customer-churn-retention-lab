@@ -25,6 +25,10 @@ scoring:
   data_end: "2017-03-31"  # last day of the KKBox logs
   capacity: 100
   exclude_lapsed: true    # score only members paid through the Monday (see features/build.py)
+  # Auto-renew and cancellation flags (amendment 11, added after the first published result):
+  extra_tables: [member_events]
+  extra_sql: [kkbox/05_member_flags.sql]
+  exclude_pending_cancel: true  # a cancellation already on file goes to a save desk, not the model
 
 splits:
   train_end: "2016-05-30"
@@ -50,7 +54,8 @@ synthetic: {start_date: "2015-01-01", n_initial_accounts: 0, daily_signups: 0, p
 models:
   xgb_search_iter: 12
   random_state: 42
-  rule_variants: [usage_pct_drop, usage_pct_drop_min_prior, login_day_drop, fewest_login_days, soonest_renewal]
+  rule_variants: [usage_pct_drop, usage_pct_drop_min_prior, login_day_drop, fewest_login_days, soonest_renewal, auto_renew_off]
+  extra_numeric: [auto_renew_on]
   production_model: false # no experiment on KKBox, so no calibrated production model
 
 llm:

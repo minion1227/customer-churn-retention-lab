@@ -211,3 +211,93 @@ def test_cohort_can_require_a_members_file_record(tmp_path):
     acc = pd.read_parquet(out / "accounts.parquet")
     assert len(acc) == 2
     assert "region_unknown" not in set(acc["region"]) and "city_unknown" not in set(acc["region"])
+
+
+def test_auto_renew_and_cancellation_flags_are_point_in_time(tmp_path):
+    from churnlab.config import PROJECT_ROOT, load_config
+    from churnlab.evaluation.leakage import point_in_time_check
+    from churnlab.features.build import build_from_parquet
+
+    kk, out = tmp_path / "kk", tmp_path / "out"
+    kk.mkdir()
+    head = TX.splitlines()[0]
+    rows = [
+        # pays for 90 days with auto-renew on, then cancels on Wednesday 2016-02-10
+        "quits,41,90,400,400,1,20160101,20160331,0",
+        "quits,41,90,400,400,1,20160210,20160331,1",
+        # pays by hand (auto-renew off) every month
+        "manual,41,30,149,149,0,20160101,20160131,0",
+        "manual,41,30,149,149,0,20160131,20160301,0",
+        "manual,41,30,149,149,0,20160301,20160331,0",
+        # switches plan: cancels and buys a new plan on the same day, so nothing is pending
+        "switch,41,30,149,149,1,20160101,20160131,0",
+        "switch,41,30,149,149,1,20160120,20160131,1",
+        "switch,41,90,400,400,1,20160120,20160420,0",
+    ]
+    (kk / "transactions.csv").write_text("\n".join([head, *rows]) + "\n")
+    members = MEMBERS + "quits,1,0,,7,20150101\nmanual,1,0,,7,20150101\nswitch,1,0,,7,20150101\n"
+    (kk / "members_v3.csv").write_text(members)
+    (kk / "user_logs.csv").write_text(LOGS)
+    convert(kk, out, "2017-03-31")
+
+    ev = pd.read_parquet(out / "member_events.parquet")
+    ids = dict(zip(["manual", "quits", "switch"], range(1, 4), strict=True))
+    day = pd.to_datetime(ev["event_date"])
+    sw = ev[(ev["account_id"] == ids["switch"]) & (day == pd.Timestamp("2016-01-20"))]
+    assert sw[["cancelled", "renewed", "auto_renew"]].iloc[0].tolist() == [1, 1, 1]
+
+    cfg = load_config(PROJECT_ROOT / "configs" / "kkbox.yaml")
+    snap = build_from_parquet(cfg, out).set_index(["account_id", "scoring_date"])
+    q, m, s = ids["quits"], ids["manual"], ids["switch"]
+    # the cancellation on 2016-02-10 is unknown on Monday 2016-02-08 ...
+    assert snap.loc[(q, pd.Timestamp("2016-02-08")), "auto_renew_on"] == 1
+    # ... and known from Monday 2016-02-15, when the member leaves the scored population
+    assert (q, pd.Timestamp("2016-02-15")) not in snap.index
+    assert snap.attrs["pending_cancel_excluded"]["rows"] >= 1
+    assert snap.loc[(m, pd.Timestamp("2016-02-08")), "auto_renew_on"] == 0
+    assert (s, pd.Timestamp("2016-02-01")) in snap.index  # a plan switch is not a cancellation
+    assert (snap["pending_cancel"] == 0).all()
+
+    import duckdb
+
+    con = duckdb.connect()  # as the benchmark loads them: DATE columns become datetime64
+    tables = {n: con.read_parquet((out / f"{n}.parquet").as_posix()).df() for n in TABLES}
+    dates = [pd.Timestamp(d) for d in ("2016-02-08", "2016-02-15", "2016-03-07")]
+    pit = point_in_time_check(cfg, tables, dates)
+    assert pit["passed"].all(), pit
+
+
+def test_extra_features_are_opt_in_and_idempotent():
+    from churnlab.config import DEFAULT_CONFIG, load_config
+    from churnlab.models import features as F
+
+    syn = load_config(DEFAULT_CONFIG)
+    assert not syn["models"].get("extra_numeric")
+    assert not syn["scoring"].get("extra_tables") and not syn["scoring"].get("extra_sql")
+    before = (list(F.OTHER_NUMERIC), list(F.NUMERIC), list(F.FEATURES))
+    try:
+        F.use_extra_features(["auto_renew_on"])
+        F.use_extra_features(["auto_renew_on"])
+        assert F.NUMERIC.count("auto_renew_on") == 1
+        assert F.FEATURES == F.NUMERIC + F.CATEGORICAL
+    finally:
+        for lst, orig in zip((F.OTHER_NUMERIC, F.NUMERIC, F.FEATURES), before, strict=True):
+            lst[:] = orig
+
+
+def test_auto_renew_off_rule_ranks_auto_renew_off_first():
+    import numpy as np
+
+    from churnlab.models.baseline import DEFAULT_VARIANTS, UsageDropRule
+
+    assert "auto_renew_off" not in DEFAULT_VARIANTS
+    X = pd.DataFrame(
+        {
+            "account_id": range(4),
+            "auto_renew_on": [1, 0, 1, 0],
+            "days_until_renewal": [1, 20, 5, 3],
+            "login_days_30": [10] * 4,
+        }
+    )
+    s = UsageDropRule("auto_renew_off").predict_score(X)
+    assert np.argsort(-s).tolist() == [3, 1, 0, 2]

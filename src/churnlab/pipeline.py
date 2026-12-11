@@ -68,6 +68,8 @@ def stage_snapshots(cfg: Config) -> pd.DataFrame:
     p.processed.mkdir(parents=True, exist_ok=True)
     if "lapsed_excluded" in snap.attrs:
         _dump(snap.attrs["lapsed_excluded"], p.metrics / "lapsed_rows_excluded.json")
+    if "pending_cancel_excluded" in snap.attrs:
+        _dump(snap.attrs["pending_cancel_excluded"], p.metrics / "pending_cancel_excluded.json")
     snap.to_parquet(p.snapshots, index=False)
     by_block = (
         snap[snap["label_complete"]]
@@ -84,8 +86,10 @@ def stage_snapshots(cfg: Config) -> pd.DataFrame:
 
 # --------------------------------------------------------------------------- stage 3
 def stage_train(cfg: Config, families: list[str] | None = None) -> dict:
+    from churnlab.models.features import use_extra_features
     from churnlab.models.train import fit_production_model, run_model_comparison
 
+    use_extra_features(cfg["models"].get("extra_numeric"))
     p = Paths(cfg)
     snap = pd.read_parquet(p.snapshots)
     res = run_model_comparison(

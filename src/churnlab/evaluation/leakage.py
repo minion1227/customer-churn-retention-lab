@@ -17,7 +17,14 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 from churnlab.config import Config
-from churnlab.features.build import PIPELINE, connect, run_sql_file, sql_params
+from churnlab.features.build import (
+    PIPELINE,
+    connect,
+    extra_sql,
+    extra_tables,
+    run_sql_file,
+    sql_params,
+)
 
 FEATURE_ONLY = [f for f in PIPELINE if "labels" not in f]
 
@@ -48,16 +55,19 @@ def truncate_world(tables: dict[str, pd.DataFrame], t: pd.Timestamp) -> dict[str
     tk.loc[later, "resolved_at"] = pd.NaT
     tk.loc[later, "csat_score"] = np.nan
     out["tickets"] = tk
+    for name, frame in out.items():  # dataset-specific event tables carry their own event_date
+        if "event_date" in frame.columns:
+            out[name] = frame[frame["event_date"] < t]
     return out
 
 
 def features_for_date(
     cfg: Config, tables: dict[str, pd.DataFrame], t: pd.Timestamp
 ) -> pd.DataFrame:
-    con = connect(None, tables)
+    con = connect(None, tables, extra=extra_tables(cfg))
     params = sql_params(cfg)
     params["first_monday"] = params["last_monday"] = pd.Timestamp(t).date().isoformat()
-    for name in FEATURE_ONLY:
+    for name in FEATURE_ONLY + extra_sql(cfg):
         run_sql_file(con, name, params)
     return con.execute("SELECT * FROM features ORDER BY account_id").df()
 

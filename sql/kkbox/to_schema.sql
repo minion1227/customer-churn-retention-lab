@@ -123,3 +123,18 @@ CREATE OR REPLACE TABLE tickets (
     ticket_id BIGINT, account_id BIGINT, created_at TIMESTAMP, resolved_at TIMESTAMP,
     category VARCHAR, priority VARCHAR, subject VARCHAR, body VARCHAR, csat_score DOUBLE
 );
+
+-- Auto-renew and cancellation flags (KKBox only; read by sql/kkbox/05_member_flags.sql when the
+-- config lists member_events under scoring.extra_tables). One row per member and transaction day,
+-- so same-day rows cannot make the result depend on row order:
+--   cancelled  : a cancellation transaction (is_cancel = 1) that day
+--   renewed    : a paid (non-cancel) transaction that day
+--   auto_renew : auto-renew flag of that day's paid transactions (NULL when there were none)
+CREATE OR REPLACE TABLE member_events AS
+SELECT i.account_id,
+       t.tx_date                                                         AS event_date,
+       CAST(MAX(t.is_cancel) AS INTEGER)                                 AS cancelled,
+       CAST(MAX(CASE WHEN t.is_cancel = 0 THEN 1 ELSE 0 END) AS INTEGER) AS renewed,
+       CAST(MAX(CASE WHEN t.is_cancel = 0 THEN t.is_auto_renew END) AS INTEGER) AS auto_renew
+FROM kk_tx t JOIN kk_ids i USING (msno)
+GROUP BY i.account_id, t.tx_date;

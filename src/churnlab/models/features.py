@@ -43,6 +43,18 @@ TARGET = "churn_30d"
 ID_COLS = ["scoring_date", "account_id"]
 
 
+def use_extra_features(names: list[str] | None) -> None:
+    """Add dataset-specific numeric features (config `models.extra_numeric`, e.g. KKBox's auto-renew
+    flag). The shared lists are extended in place, so every module that imported them, and every
+    preprocessor built afterwards, sees the same columns. Nothing is configured for the synthetic world,
+    so its feature set never changes. Idempotent."""
+    for name in names or []:
+        if name not in OTHER_NUMERIC:
+            OTHER_NUMERIC.append(name)
+            NUMERIC.append(name)
+            FEATURES.insert(len(NUMERIC) - 1, name)
+
+
 def add_derived(df: pd.DataFrame) -> pd.DataFrame:
     out = df.copy()
     out["usage_change_missing"] = out["usage_change_pct"].isna().astype(int)

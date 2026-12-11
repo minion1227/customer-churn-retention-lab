@@ -1,10 +1,12 @@
 # Real-data validation: KKBox subset benchmark (protocol and result)
 
 **Status: run on 2026-12-10.** Result: [`reports/kkbox/benchmark_report.md`](../reports/kkbox/benchmark_report.md).
-On 8 test Mondays the XGBoost list held 89.2 future churners per 100 slots against 22.2 for the tuned
-rule (`soonest_renewal`), base rate 3.8%. Free trials fill 57% of that list; on paying subscribers alone it is
-75.5 per 100 against 5.9 (a post-hoc check). The amendments below record every change made to the protocol
-and adapter, and when: items 1-9 before any model result, item 10 after the first one.
+On 8 test Mondays the XGBoost list held 96.8 future churners per 100 slots against 57.5 for the tuned
+rule (`auto_renew_off`), base rate 3.4%. Free trials fill 55% of that list; on paying subscribers alone it is
+85.6 per 100 against 25.3 for a rule re-tuned on them (a post-hoc check). The amendments below record every
+change made to the protocol and adapter, and when: items 1-9 before any model result, item 10 after the
+first one, items 11-12 after the first published result (which had no auto-renew or cancellation flags:
+XGBoost 89.2 against 22.2 for the `soonest_renewal` rule, base rate 3.8%).
 
 This page was written before the data was opened, so the result could not be tuned to look good; the
 original protocol text is kept below unchanged.
@@ -86,6 +88,7 @@ had been scored. Item 9 is the fixed baseline and model set:
 4. **Auto-renew and cancellation transactions are not mapped (gap).** The shared schema has no column for
    them, so section 3's "auto-renew" feature, section 2's "no cancellation already recorded" filter and the
    "auto-renew off" rule variant are not run. Every list is weaker for it; the comparison stays like for like.
+   (Closed after the published result by item 11.)
 5. **Censored expiries (checked, no change needed).** `transactions.csv` omits every purchase whose
    membership runs past 2017-03-31: year-long plans fall from ~9,800 bought in January 2016 to ~100 a month
    from April 2016. Used alone, it would turn members who renewed onto a long plan into churners.
@@ -127,6 +130,28 @@ list, and inactive members about to expire rarely renew).
     lowers training prevalence but gives no feature away; in the test weeks coverage is ~87-88% for every
     group. The first run's aggregate numbers are kept in `reports/kkbox/metrics/leaky_first_run.json` and
     shown in the report.
+
+### Extensions after the published result (2026-12-10)
+
+Both were added after the result above had been published (commit 3f61d76), so they are reported as
+extensions, next to the run without them, not as part of the original protocol.
+
+11. **Auto-renew and cancellation flags mapped (closes the gap in item 4).** The adapter writes a
+    KKBox-only table `member_events` (one row per member and transaction day: cancelled, paid, auto-renew
+    flag of the payment), read by `sql/kkbox/05_member_flags.sql` only when a config lists it
+    (`scoring.extra_tables`, `scoring.extra_sql`), so the shared schema and every synthetic result are
+    unchanged (snapshots verified identical). As section 2-3 intended: `auto_renew_on` (flag on the latest
+    payment before the Monday) is a feature for every model (`models.extra_numeric`); a member whose latest
+    transaction day before the Monday was a cancellation with no new payment is excluded
+    (`scoring.exclude_pending_cancel`), because a cancellation already on file is a save-desk case, not a
+    prediction; and the `auto_renew_off` rule variant (auto-renew off first, then the soonest expiry) joins
+    the rule's tuning set. Same-day cancel-and-buy (a plan switch) is not a pending cancellation. Both
+    flags use transactions strictly before the Monday and are covered by the point-in-time check. The
+    run without them is kept in `reports/kkbox/metrics/no_flags_run.json` and compared in the report.
+12. **Rule re-tuned on paying subscribers (post-hoc check).** The rule chosen on all members is tuned
+    with free trials included, so it is a weak bar on regular (30-day-plus) subscribers. The report's
+    post-hoc section now also re-tunes the rule on the validation weeks' regular subscribers (same
+    variants) and compares the frozen models against that rule. Models are not re-tuned.
 
 The sample is 10% of members: a member is kept when the first four hex digits of
 `md5("kkbox-benchmark-2026-12:" || msno)` are below `199a`. The report is `churnlab benchmark`

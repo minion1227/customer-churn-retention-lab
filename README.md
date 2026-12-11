@@ -28,11 +28,11 @@ needed to run it weekly.
    rule says **iterate**, not scale. At this capacity the trial could only have confirmed profit for an
    effect of about 5 pp or more.
 3. **On real subscription data (KKBox music streaming, 197,913 members), the same pipeline's XGBoost list
-   held 89 future churners per 100 slots against 22 for the tuned rule** (8 test weeks, base rate 3.8%;
-   difference +67, 95% CI +46 to +83). That needs context, which the
-   [benchmark report](reports/kkbox/benchmark_report.md) gives: free trials fill 57% of the list, and on
-   paying subscribers alone it is 76 per 100. Getting there meant fixing four data problems and one real
-   leak, each recorded in the [protocol](docs/real_data_validation.md).
+   held 97 future churners per 100 slots against 58 for the tuned rule** ("auto-renew off, then soonest
+   expiry"; 8 test weeks, base rate 3.4%; difference +39, 95% CI +12 to +63). That needs context, which the
+   [benchmark report](reports/kkbox/benchmark_report.md) gives: free trials fill 55% of the list, and on
+   paying subscribers alone it is 86 per 100 against 25 for the rule. Getting there meant fixing four data
+   problems and one real leak, each recorded in the [protocol](docs/real_data_validation.md).
 
 ### Would I give the retention team this list next Monday?
 
@@ -237,10 +237,15 @@ back to any churn. The adapter is tested on hand-written records, for both the r
 
 | Future churners per 100 list slots | All eligible members | Paying subscribers only (post hoc) |
 |---|---|---|
-| Rule, tuned on validation (`soonest_renewal`: fewest days to expiry) | 22.2 | 5.9 |
-| Logistic regression | 80.8 | 56.8 |
-| XGBoost (selected on validation) | **89.2** | **75.5** |
-| Base rate | 3.8% | 3.1% |
+| Rule, tuned on validation (`auto_renew_off`: auto-renew off first, then fewest days to expiry) | 57.5 | 25.3 |
+| Logistic regression | 83.8 | 70.5 |
+| XGBoost (selected on validation) | **96.8** | **85.6** |
+| Base rate | 3.4% | 2.8% |
+
+Members who had already cancelled before the Monday (60% of them churned) are left to a save desk and
+not scored. The rule for paying subscribers was re-tuned on paying subscribers alone and picked the same
+variant. The first published run had no auto-renew or cancellation flags: its rule (days to expiry) found
+22 per 100 and XGBoost 89; the report compares the two runs.
 
 What it took, all in [`docs/real_data_validation.md`](docs/real_data_validation.md):
 
@@ -253,9 +258,13 @@ What it took, all in [`docs/real_data_validation.md`](docs/real_data_validation.
   partly meant "left early". The cohort is now members with a record. Removing it barely moved the
   headline: the lists are strong because free trials that were never used, and paying members about to
   expire who stopped listening, rarely renew.
+* **Added after the published result, and reported as such:** KKBox's auto-renew and cancellation
+  flags, through an opt-in, KKBox-only table and SQL step, so the synthetic results are unchanged. They
+  made the rule much stronger (22 to 58 per 100) and the models somewhat stronger, so the gap narrowed
+  but held.
 * **What it does not show:** that contacting anyone helps (KKBox has no outreach data), or that the levels
-  transfer to B2B software. Auto-renew and cancellation flags are not mapped, and about a quarter of
-  labelled churners keep listening after lapsing, a sign of label noise in KKBox's transaction-based label.
+  transfer to B2B software. About a quarter of labelled churners keep listening after lapsing, a sign of
+  label noise in KKBox's transaction-based label.
 * **Data use:** the competition rules allow use for education and research and forbid redistributing
   the data. Raw files, snapshots and models stay in git-ignored folders; only aggregates are published.
 
@@ -321,7 +330,7 @@ spark/                     PySpark job that pre-aggregates KKBox's 30 GB listeni
 R/                         independent R cross-check of the experiment analysis
 dashboards/                Tableau / Power BI extracts and layout
 demo/bundle/               data bundle the hosted demo (GitHub Pages) is built from
-tests/                     70 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
+tests/                     73 tests: SQL on hand-built worlds, leakage guards, metrics, calibration, experiment, API, KKBox
 ```
 
 ## Limitations

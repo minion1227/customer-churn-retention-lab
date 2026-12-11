@@ -24,6 +24,7 @@ DEFAULT_VARIANTS = tuple(VARIANTS)
 # Opt-in variants (named in a config's models.rule_variants), so adding one never changes the rule
 # chosen in another dataset's run.
 VARIANTS["soonest_renewal"] = "fewest days until the paid period ends (expiry date)"
+VARIANTS["auto_renew_off"] = "auto-renew switched off first, then the soonest expiry"
 
 
 class UsageDropRule:
@@ -55,6 +56,9 @@ class UsageDropRule:
             )
         elif v == "soonest_renewal":
             s = -X["days_until_renewal"].to_numpy(float)
+        elif v == "auto_renew_off":
+            off = 1 - X["auto_renew_on"].to_numpy(float)
+            s = 1000 * off - X["days_until_renewal"].to_numpy(float)
         elif v == "login_day_drop":
             s = (X["login_days_prev_30"] - X["login_days_30"]).to_numpy(float)
         else:

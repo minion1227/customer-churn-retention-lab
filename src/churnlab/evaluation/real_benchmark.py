@@ -20,7 +20,7 @@ from churnlab.config import DEFAULT_CONFIG, Config, load_config
 from churnlab.evaluation import errors, leakage
 from churnlab.evaluation.explain import global_importance, shap_reasons
 from churnlab.evaluation.metrics import paired_with_blocks, top_k_mask
-from churnlab.features.build import SOURCE_TABLES
+from churnlab.features.build import SOURCE_TABLES, extra_tables
 from churnlab.models.train import split_blocks
 
 PRICE_BINS = [-1, 99.5, 139.5, 179.5, 1e9]
@@ -39,7 +39,9 @@ def _md(df: pd.DataFrame, floatfmt: str = ".3f") -> str:
     return df.to_markdown(index=False, floatfmt=floatfmt)
 
 
-def _sample_tables(raw: Path, n_accounts: int, seed: int) -> dict[str, pd.DataFrame]:
+def _sample_tables(
+    raw: Path, n_accounts: int, seed: int, extra: list[str] | None = None
+) -> dict[str, pd.DataFrame]:
     """Source tables restricted to a fixed random set of accounts, so the point-in-time check can
     reuse `leakage.truncate_world` unchanged without loading every activity row into memory."""
     con = duckdb.connect()
@@ -49,7 +51,7 @@ def _sample_tables(raw: Path, n_accounts: int, seed: int) -> dict[str, pd.DataFr
     ).df()
     con.register("ids", ids)
     out = {}
-    for t in SOURCE_TABLES:
+    for t in SOURCE_TABLES + list(extra or []):
         path = (raw / f"{t}.parquet").as_posix()
         out[t] = con.execute(
             f"SELECT * FROM read_parquet('{path}') WHERE account_id IN (SELECT account_id FROM ids)"
@@ -106,17 +108,33 @@ def _verdict(c: dict, a: str, b: str) -> str:
     return f"no clear difference between {a} and {b} (the interval includes zero)"
 
 
+def _rule_key(model: str) -> str:
+    """Rows of different runs name the rule differently (by variant, or the generic label)."""
+    return "Rule" if model.startswith(("Rule", "Usage-drop rule")) else model
+
+
 def _plan_days(plan: pd.Series) -> pd.Series:
     return pd.to_numeric(plan.str.rstrip("d"), errors="coerce").fillna(0).astype(int)
 
 
 def _sanity_checks(
-    scores: pd.DataFrame, test: pd.DataFrame, raw: Path, sel: str, k: int, LABEL: dict[str, str]
+    scores: pd.DataFrame,
+    test: pd.DataFrame,
+    raw: Path,
+    sel: str,
+    k: int,
+    LABEL: dict[str, str],
+    val: pd.DataFrame | None = None,
+    variants: list[str] | None = None,
 ) -> dict:
     """Post-hoc checks on a surprisingly strong result (not part of the pre-registered protocol):
     who fills the list, how the methods compare on regular (30-day-plus) subscribers, and whether
-    labelled churners keep listening after lapsing (label noise in KKBox's transaction-based label)."""
+    labelled churners keep listening after lapsing (label noise in KKBox's transaction-based label).
+
+    With `val`, the rule is also re-tuned on the validation weeks' regular subscribers only (same
+    variants as the main run), so the models face a rule fitted to the group it is judged on."""
     from churnlab.evaluation.metrics import summarize, weekly_metrics
+    from churnlab.models.baseline import select_rule
 
     d = scores.merge(test[["scoring_date", "account_id", "mrr"]], on=["scoring_date", "account_id"])
     d["plan_days"] = _plan_days(d["plan"])
@@ -130,8 +148,30 @@ def _sanity_checks(
     }
     reg = d[~d["trial"]]
     models = [c.removeprefix("score_") for c in d.columns if c.startswith("score_")]
+    reg_rule = None
+    if val is not None:
+        vreg = val[~_plan_days(val["plan"]).between(1, 29)]
+        rule, rlog = select_rule(vreg, k, "churn_30d", variants)
+        treg = test[~_plan_days(test["plan"]).between(1, 29)]
+        rs = treg[["scoring_date", "account_id"]].assign(
+            score_regular_rule=rule.predict_score(treg)
+        )
+        reg = reg.merge(rs, on=["scoring_date", "account_id"], how="left")
+        LABEL = {**LABEL, "regular_rule": f"Rule re-tuned on regular subscribers ({rule.variant})"}
+        models.append("regular_rule")
+        reg_rule = {
+            "variant": rule.variant,
+            "tuning_log": [
+                {
+                    "variant": r["params"]["variant"],
+                    "val_churners_per_k": r["val_precision_at_k"] * k,
+                }
+                for r in rlog
+            ],
+        }
+    bar = "regular_rule" if reg_rule else "usage_drop_rule"
     wk = {m: weekly_metrics(reg, f"score_{m}", k) for m in models}
-    reg_rows = []
+    reg_rows, reg_pairs = [], {}
     for m in models:
         sm = summarize(wk[m])
         row = {
@@ -139,12 +179,14 @@ def _sanity_checks(
             f"churners per {k}": sm["hits_at_k"],
             "PR-AUC": sm["pr_auc"],
         }
-        if m != "usage_drop_rule":
-            c = paired_with_blocks(wk[m], wk["usage_drop_rule"], "hits_at_k")
+        if m not in ("usage_drop_rule", "regular_rule"):
+            c = paired_with_blocks(wk[m], wk[bar], "hits_at_k")
+            reg_pairs[m] = c
             row |= {
-                "vs rule": c["mean_diff"],
+                f"vs {'re-tuned ' if reg_rule else ''}rule": c["mean_diff"],
                 "CI low": c["ci_low_conservative"],
                 "CI high": c["ci_high_conservative"],
+                "weeks better": c["weeks_a_better"],
             }
         reg_rows.append(row)
     xl = (
@@ -175,6 +217,8 @@ def _sanity_checks(
         "regular_base_rate": float(reg["churn_30d"].mean()),
         "regular_per_week": float(len(reg) / reg["scoring_date"].nunique()),
         "regular_xgb_vs_lr": xl,
+        "regular_rule": reg_rule,
+        "regular_pairs": reg_pairs,
         "label_noise": noise,
     }
 
@@ -189,8 +233,10 @@ def _synthetic_reference() -> dict | None:
 
 
 def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
+    from churnlab.models.features import use_extra_features
     from churnlab.pipeline import Paths, _dump
 
+    use_extra_features(cfg["models"].get("extra_numeric"))
     p, k = Paths(cfg), cfg.capacity
     kk = cfg.raw.get("kkbox", {})
     snap = pd.read_parquet(p.snapshots)
@@ -209,6 +255,9 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
     }
     lapsed_path = p.metrics / "lapsed_rows_excluded.json"
     lapsed = json.loads(lapsed_path.read_text(encoding="utf-8")) if lapsed_path.exists() else None
+    pend_path = p.metrics / "pending_cancel_excluded.json"
+    pending = json.loads(pend_path.read_text(encoding="utf-8")) if pend_path.exists() else None
+    flags = "auto_renew_on" in cfg["models"].get("extra_numeric", [])
 
     def ow(m: str) -> pd.DataFrame:
         return ops_w[(ops_w["model"] == m) & (ops_w["period"] == "test")]
@@ -306,18 +355,21 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
     # ---- leakage checks
     gaps = leakage.split_gap_check(cfg)
     gaps = gaps[gaps["later_block"] != "experiment"]  # no experiment block on KKBox
-    tables = _sample_tables(p.raw, n_pit_accounts, cfg.seed)
+    tables = _sample_tables(p.raw, n_pit_accounts, cfg.seed, extra_tables(cfg))
     test_dates = sorted(test["scoring_date"].unique())
     pit_dates = [test_dates[0], test_dates[len(test_dates) // 2], test_dates[-1]]
     pit = leakage.point_in_time_check(cfg, tables, pit_dates)
     screen = leakage.single_feature_screen(train, [c for c in leakage_features() if c in train])
 
-    sanity = _sanity_checks(scores, test, p.raw, selected, k, LABEL)
+    sanity = _sanity_checks(
+        scores, test, p.raw, selected, k, LABEL, blocks["val"], cfg["models"].get("rule_variants")
+    )
     syn = _synthetic_reference()
     summary = {
         "sample": {"fraction": kk.get("sample_frac"), "salt": kk.get("sample_salt")},
         "prevalence": prev.to_dict("records"),
         "lapsed_rows_excluded": lapsed,
+        "pending_cancel_excluded": pending,
         "rule_variant": rule_variant,
         "rule_log": rule_log.to_dict("records"),
         "top_k": top.to_dict("records"),
@@ -329,9 +381,14 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
         "point_in_time": pit.to_dict("records"),
         "sanity_post_hoc": {
             "composition": sanity["composition"],
-            "regular_subscribers": sanity["regular"].to_dict("records"),
+            "regular_subscribers": sanity["regular"]
+            .astype(object)
+            .where(sanity["regular"].notna(), None)
+            .to_dict("records"),
             "regular_base_rate": sanity["regular_base_rate"],
             "regular_xgb_vs_lr": sanity["regular_xgb_vs_lr"],
+            "regular_rule": sanity["regular_rule"],
+            "regular_vs_retuned_rule": sanity["regular_pairs"],
             "label_noise": sanity["label_noise"],
         },
     }
@@ -395,11 +452,28 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
             if lapsed and "rows_ended_before_monday" in lapsed
             else ""
         ),
-        "* **Not mapped (deviations from the protocol):** KKBox's auto-renew flag and its cancellation "
-        "transactions (`is_cancel`) do not fit the shared schema, so they are neither features nor an "
-        "eligibility filter, and the protocol's 'auto-renew off' rule variant could not be run. Both are strong "
-        "churn signals on KKBox, so every list here is weaker than one that used them; the comparison is still "
-        "like for like.",
+        (
+            "* **Auto-renew and cancellations** (amendment 11, added after the first published result, which "
+            "lacked them; that run is compared below): KKBox-only table `member_events`, read by "
+            "`sql/kkbox/05_member_flags.sql`. `auto_renew_on` (the flag on the latest payment before the Monday) "
+            "is a feature for every model and drives the `auto_renew_off` rule variant. A member whose latest "
+            "transaction before the Monday was a cancellation without a new payment has already said they are "
+            "leaving: that goes to a save desk, not a prediction model, so those rows are excluded (protocol "
+            "section 2)."
+            + (
+                f" Excluded: {pending['rows']:,} rows (label-complete weeks), churn rate "
+                f"{100 * (pending['churn_rate'] or 0):.1f}% against {100 * pending['churn_rate_kept']:.2f}% "
+                "for the members kept."
+                if pending
+                else ""
+            )
+            if flags
+            else "* **Not mapped (deviations from the protocol):** KKBox's auto-renew flag and its cancellation "
+            "transactions (`is_cancel`) do not fit the shared schema, so they are neither features nor an "
+            "eligibility filter, and the protocol's 'auto-renew off' rule variant could not be run. Both are "
+            "strong churn signals on KKBox, so every list here is weaker than one that used them; the "
+            "comparison is still like for like."
+        ),
         "* **No forward block:** the labels of the weeks after the test block are not final by the end of the "
         "data (2017-03-31).",
         "",
@@ -411,7 +485,13 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
         "",
         f"Every variant was scored on the validation weeks; the best (`{rule_variant}`) is the rule on test. "
         "`soonest_renewal` (fewest days until the paid period ends) was added for KKBox before the data was "
-        "opened, as the protocol's 'days to expiry' variant.",
+        "opened, as the protocol's 'days to expiry' variant"
+        + (
+            "; `auto_renew_off` (auto-renew off first, then the soonest expiry) is the protocol's "
+            "'auto-renew off' variant, run once the flag was mapped (amendment 11)."
+            if flags
+            else "."
+        ),
         "",
         _md(rule_log, ".3f"),
         "",
@@ -480,9 +560,10 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
             "",
             "![importance](figures/shap_importance.png)",
             "",
-            "Days until the paid period ends dominates. The registration channel comes second: it is fixed at "
-            "sign-up, and some channels go with trial promotions. Recent listening matters less than in the "
-            "synthetic world, partly because expiry and plan already separate the clearest cases.",
+            f"Ranked by mean absolute SHAP value on test weeks: {', '.join(f'`{n}`' for n in imp.index[:5])}. "
+            f"`{imp.index[0]}` dominates ({imp.iloc[0] / imp.iloc[1]:.1f}x the next feature). Recent listening "
+            "ranks lower than in the synthetic world, partly because expiry, auto-renew and plan already "
+            "separate the clearest cases.",
             "",
             "Member-level case files (top false positives, furthest-ranked missed churners, with SHAP "
             "reasons) were reviewed locally but are not published: the competition rules forbid making the "
@@ -492,20 +573,26 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
     leaky_path = p.metrics / "leaky_first_run.json"
     if leaky_path.exists():
         lk = json.loads(leaky_path.read_text(encoding="utf-8"))
-        before = {r["model"]: r for r in lk["top_k"]}
-        if "Usage-drop rule" in before:  # the first run's file names the rule by its generic label
-            before[LABEL["usage_drop_rule"]] = before["Usage-drop rule"]
+        before = {_rule_key(r["model"]): r for r in lk["top_k"]}
+        nf_path = p.metrics / "no_flags_run.json"
+        # With the flags mapped, "after the fix" is the run that fixed the leak and nothing else.
+        fixed = (
+            json.loads(nf_path.read_text(encoding="utf-8"))["top_k"]
+            if flags and nf_path.exists()
+            else top.to_dict("records")
+        )
+        after_name = "leak fixed (no flags)" if flags and nf_path.exists() else "this run"
         rows = [
             {
                 "model": r["model"],
-                f"first run: test churners per {k}": before.get(r["model"], {}).get(
+                f"first run: test churners per {k}": before.get(_rule_key(r["model"]), {}).get(
                     f"test churners per {k}"
                 ),
-                f"this run: test churners per {k}": r[f"test churners per {k}"],
-                "first run: test PR-AUC": before.get(r["model"], {}).get("test PR-AUC"),
-                "this run: test PR-AUC": r["test PR-AUC"],
+                f"{after_name}: test churners per {k}": r[f"test churners per {k}"],
+                "first run: test PR-AUC": before.get(_rule_key(r["model"]), {}).get("test PR-AUC"),
+                f"{after_name}: test PR-AUC": r["test PR-AUC"],
             }
-            for r in top.to_dict("records")
+            for r in fixed
         ]
         lines += [
             "## A leak found in the first run",
@@ -516,10 +603,48 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
             "2017. A member missing from it has no listening rows at all, so 'no listening data' partly meant "
             "'left early'. The cohort is now members with a members-file record (`docs/real_data_validation.md`, "
             "amendment 10, made after that result and reported as such). Removing the leak barely changed the "
-            "headline, so the leak was not what made the lists so strong; the next section shows what does. "
-            "Same code, same weeks:",
+            "headline, so the leak was not what made the lists so strong; the post-hoc checks below show what "
+            "does. Same weeks"
+            + (
+                "; the second run is the one that fixed the leak and changed nothing else (before the "
+                "auto-renew and cancellation flags):"
+                if after_name != "this run"
+                else ", same code:"
+            ),
             "",
             _md(pd.DataFrame(rows), ".3f"),
+            "",
+        ]
+    nf_path = p.metrics / "no_flags_run.json"
+    if flags and nf_path.exists():
+        nf = json.loads(nf_path.read_text(encoding="utf-8"))
+        nf_top = {_rule_key(r["model"]): r for r in nf["top_k"]}
+        nf_rule = nf.get("rule_variant")
+        nf_base = nf["top_k"][0].get("test base rate")
+        rows = []
+        for r in top.to_dict("records"):
+            old = nf_top.get(_rule_key(r["model"]), {})
+            is_rule = _rule_key(r["model"]) == "Rule"
+            rows.append(
+                {
+                    "model": f"Rule (`{nf_rule}` -> `{rule_variant}`)" if is_rule else r["model"],
+                    f"without flags: test churners per {k}": old.get(f"test churners per {k}"),
+                    f"with flags: test churners per {k}": r[f"test churners per {k}"],
+                    "without flags: test PR-AUC": old.get("test PR-AUC"),
+                    "with flags: test PR-AUC": r["test PR-AUC"],
+                }
+            )
+        rows = pd.DataFrame(rows)
+        lines += [
+            "## What the auto-renew and cancellation flags changed",
+            "",
+            "The first published run (commit 3f61d76) had neither flag. Same members, weeks and code otherwise; "
+            "the eligible population is smaller now because members with a cancellation on file are excluded, "
+            "so the base rates differ and the counts are not a pure feature effect (test base rate "
+            + (f"{100 * nf_base:.2f}% without, " if nf_base else "")
+            + f"{100 * rule_t['base_rate']:.2f}% with). The rule row compares the tuned rule of each run.",
+            "",
+            _md(rows.astype(object).where(rows.notna(), ""), ".3f"),
             "",
         ]
     cm, nz = sanity["composition"], sanity["label_noise"]
@@ -538,15 +663,34 @@ def stage_benchmark(cfg: Config, n_pit_accounts: int = 20_000) -> Path:
         f"* **Regular subscribers only** (plans of 30 days or more, ~{sanity['regular_per_week']:,.0f} members a "
         f"week, base rate {100 * sanity['regular_base_rate']:.2f}%), same frozen models and test weeks:",
         "",
-        _md(sanity["regular"].astype(object).where(sanity["regular"].notna(), ""), ".2f"),
+        _md(
+            sanity["regular"]
+            .astype({"weeks better": "Int64"} if "weeks better" in sanity["regular"] else {})
+            .astype(object)
+            .where(sanity["regular"].notna(), ""),
+            ".2f",
+        ),
         "",
     ]
+    rr = sanity["regular_rule"]
+    if rr is not None:
+        tl = ", ".join(f"`{r['variant']}` {r['val_churners_per_k']:.1f}" for r in rr["tuning_log"])
+        lines += [
+            "  The main rule was tuned with trials included, so it could be a weak bar here. The rule was "
+            "therefore also re-tuned on the validation weeks' regular subscribers only (validation churners per "
+            f"{k}: {tl}); `{rr['variant']}` won"
+            + (
+                ", the same variant as on all members, so the bar is the same rule."
+                if rr["variant"] == rule_variant
+                else ", and the model comparisons above are against it."
+            )
+            + " Models were not re-tuned; they keep the settings chosen on all members.",
+            "",
+        ]
     if reg_x is not None:
         lines += [
             f"  XGBoost vs logistic regression on this group: {reg_x['mean_diff']:+.1f} per week (95% CI "
-            f"{reg_x['ci_low_conservative']:+.1f} to {reg_x['ci_high_conservative']:+.1f}). The rule was tuned with "
-            "trials included, so it is weak here; a rule tuned on regular subscribers would be a fairer bar and is "
-            "the first follow-up.",
+            f"{reg_x['ci_low_conservative']:+.1f} to {reg_x['ci_high_conservative']:+.1f}).",
             "",
         ]
     lines += [

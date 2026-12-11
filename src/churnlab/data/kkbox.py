@@ -28,6 +28,7 @@ TABLES = [
     "payments",
     "activity_daily",
     "tickets",
+    "member_events",  # KKBox-only (auto-renew / cancellation), read via scoring.extra_tables
 ]
 
 

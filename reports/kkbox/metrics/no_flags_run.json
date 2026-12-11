@@ -1,0 +1,75 @@
+{
+  "note": "KKBox run without the auto-renew and cancellation flags (commit 3f61d76). Aggregates only.",
+  "top_k": [
+    {
+      "model": "Rule (soonest_renewal)",
+      "val churners per 100 (selection)": 19.75,
+      "test churners per 100": 22.25,
+      "test recall@100": 0.006139670066663477,
+      "test PR-AUC": 0.08175546528201552,
+      "test ROC-AUC": 0.6662577185752812,
+      "test base rate": 0.037560902724840195
+    },
+    {
+      "model": "Logistic regression",
+      "val churners per 100 (selection)": 63.125,
+      "test churners per 100": 80.75,
+      "test recall@100": 0.03153414653379054,
+      "test PR-AUC": 0.32072356579102657,
+      "test ROC-AUC": 0.8251836637254047,
+      "test base rate": 0.037560902724840195
+    },
+    {
+      "model": "XGBoost",
+      "val churners per 100 (selection)": 85.375,
+      "test churners per 100": 89.25,
+      "test recall@100": 0.03531383054038527,
+      "test PR-AUC": 0.37240832408506763,
+      "test ROC-AUC": 0.8501418204482156,
+      "test base rate": 0.037560902724840195
+    }
+  ],
+  "rule_variant": "soonest_renewal",
+  "paired_vs_rule": {
+    "logistic_regression": {
+      "n_weeks": 8,
+      "mean_diff": 58.5,
+      "ci_low_conservative": 40.25,
+      "ci_high_conservative": 74.0,
+      "weeks_a_better": 7
+    },
+    "xgboost": {
+      "n_weeks": 8,
+      "mean_diff": 67.0,
+      "ci_low_conservative": 45.5,
+      "ci_high_conservative": 82.75,
+      "weeks_a_better": 8
+    }
+  },
+  "regular_subscribers": [
+    {
+      "model": "Rule (soonest_renewal)",
+      "churners per 100": 5.875,
+      "PR-AUC": 0.04376360624325426,
+      "vs rule": null,
+      "CI low": null,
+      "CI high": null
+    },
+    {
+      "model": "Logistic regression",
+      "churners per 100": 56.75,
+      "PR-AUC": 0.18957380820909886,
+      "vs rule": 50.875,
+      "CI low": 36.625,
+      "CI high": 65.625
+    },
+    {
+      "model": "XGBoost",
+      "churners per 100": 75.5,
+      "PR-AUC": 0.2424887904203217,
+      "vs rule": 69.625,
+      "CI low": 56.75,
+      "CI high": 82.25
+    }
+  ]
+}
